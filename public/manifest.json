@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "TABAH!",
+  "version": "1.0.0",
+  "description": "Your browser knows what you did today. A funny, privacy-first internet usage tracker with roasts, XP and a tiny mascot.",
+  "default_locale": "en",
+  "minimum_chrome_version": "110",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "TABAH! — open your report card",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/dashboard/index.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "tabs", "alarms", "idle", "favicon", "notifications"]
+}

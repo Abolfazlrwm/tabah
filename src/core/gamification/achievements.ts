@@ -109,7 +109,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (ctx) => {
       const today = ctx.today;
       if (!today) return false;
-      return today.totalMs > 0 && today.totalMs <= 2 * MS.hour && distinctDomains(today) <= 5;
+      // Requires real browsing on at least one site — an empty day is not
+      // "focus", it's just absence.
+      return today.totalMs > 0 && today.totalMs <= 2 * MS.hour && distinctDomains(today) >= 1 && distinctDomains(today) <= 5;
     },
   },
   {
@@ -121,7 +123,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (ctx) => {
       const today = ctx.today;
       if (!today) return false;
+      // lastVisit === 0 means "unknown" — never treat it as a real timestamp.
       return Object.values(today.byDomain).some((d) => {
+        if (d.lastVisit <= 0) return false;
         const h = hourOfDay(d.lastVisit);
         return h >= 1 && h <= 4;
       });
@@ -136,7 +140,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (ctx) => {
       const today = ctx.today;
       if (!today) return false;
-      return Object.values(today.byDomain).some((d) => hourOfDay(d.firstVisit) < 6);
+      // firstVisit === 0 means "unknown" — never treat it as a real timestamp.
+      return Object.values(today.byDomain).some((d) => d.firstVisit > 0 && hourOfDay(d.firstVisit) < 6);
     },
   },
   {

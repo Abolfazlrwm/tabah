@@ -16,7 +16,7 @@
  *   runtime.onMessage (popup/dashboard)           → flush, mark seen
  */
 
-import { createStore, TabahStore } from '../core/storage';
+import { createStore, type TabahStore } from '../core/storage';
 import { Tracker } from './tracker';
 import { runGamification } from '../core/gamification/engine';
 import { achievementRoast } from '../core/roast/engine';

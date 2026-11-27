@@ -57,9 +57,33 @@ export function runGamification(data: TabahData, now: number): GamificationResul
     data.profile.dailyBonusDay = todayKey;
   }
 
-  // --- daily challenges ---------------------------------------------------
+  // --- daily challenges -----------------------------------------------------
   const challenges = data.profile.challenges;
   if (challenges.date !== todayKey) {
+    // Day rolled over: certify the PREVIOUS day's set against its final,
+    // complete data (the user may have closed Chrome before the evening
+    // gate) — then generate today's set.
+    const prevDate = challenges.date;
+    if (prevDate && /^\d{4}-\d{2}-\d{2}$/.test(prevDate)) {
+      const prevDay = data.days[prevDate] ?? { date: prevDate, totalMs: 0, visitCount: 0, byDomain: {} };
+      const prevYesterday = data.days[prevDayKey(prevDate)] ?? null;
+      for (const item of challenges.items) {
+        if (item.status !== 'active') continue;
+        const def = CHALLENGE_MAP.get(item.id);
+        if (!def) continue;
+        const target = def.target(prevYesterday);
+        if (target === null) continue;
+        try {
+          if (def.check(prevDay, target, true)) {
+            item.status = 'done';
+            item.completedAt = now;
+            completedChallenges.push(item.id);
+          }
+        } catch {
+          // never break the flush loop on a bad check
+        }
+      }
+    }
     challenges.date = todayKey;
     challenges.items = generateDailyChallenges(todayKey, yesterday).map((id) => ({
       id,

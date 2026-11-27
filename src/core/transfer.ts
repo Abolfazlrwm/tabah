@@ -68,7 +68,11 @@ export function buildImportPreview(raw: string): ImportPreview {
       return { ...empty, error: `Invalid day key in export: "${key}".` };
     }
     const day = sanitizeDay(value, key);
-    if (!day) return { ...empty, error: `Invalid usage data for ${key}.` };
+    // Unusable OR content-less entries (garbage repaired to zeros) are
+    // rejected outright — imports must carry real data, not phantom days.
+    if (!day || (day.totalMs <= 0 && day.visitCount <= 0)) {
+      return { ...empty, error: `Invalid or empty usage data for ${key}.` };
+    }
     days[key] = day;
     totalMs += day.totalMs;
     if (minDate === null || key < minDate) minDate = key;

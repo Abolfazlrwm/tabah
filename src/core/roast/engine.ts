@@ -87,7 +87,7 @@ const DAILY_SAVAGE: Template[] = [
   (p) => `You switched tabs ${p.visits} times today. The tabs are starting to feel objectified.`,
   (p) => `${p.total} on the internet today. That's ${p.weekAvg} worth of average discipline. Wait — that WAS the average.`,
   (p) => `Today you explored ${p.domains} websites. An archaeologist of your own boredom.`,
-  (p) => `${p.topName} called. It says you two should see other people. You said "in 5 minutes".`,
+  (p) => `${p.topName} called. It says you two should see other people. You said "in five minutes".`,
   (p) => `Report card: ${p.total} online. Effort: outstanding. Direction: questionable.`,
 ];
 

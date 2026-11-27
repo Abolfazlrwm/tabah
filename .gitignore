@@ -19,3 +19,6 @@ coverage/
 skills/
 upload/
 download/
+
+# local GitHub CLI tooling (not part of the extension)
+tools/

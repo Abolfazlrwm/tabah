@@ -1,2 +1,21 @@
-skills/
+# dependencies
 node_modules/
+
+# build output
+dist/
+release/
+*.tsbuildinfo
+
+# environment / secrets
+.env.local
+*.log
+
+# tooling
+coverage/
+.vite/
+.DS_Store
+
+# sandbox workspace dirs (not part of the extension)
+skills/
+upload/
+download/

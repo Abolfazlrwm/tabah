@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'release/', 'node_modules/', 'coverage/', 'scripts/pack-zip.mjs'] },
+  { ignores: ['dist/', 'release/', 'node_modules/', 'coverage/', 'skills/', 'upload/', 'download/', 'scripts/make_icons.py'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -26,9 +26,9 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tests/**/*.{ts,tsx}'],
+    files: ['scripts/**/*.{js,mjs}', 'tests/**/*.{ts,tsx}'],
     languageOptions: {
-      globals: { ...globals.browser, ...globals.webextensions },
+      globals: { ...globals.browser, ...globals.webextensions, ...globals.node },
     },
   },
 );

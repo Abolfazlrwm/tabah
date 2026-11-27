@@ -38,8 +38,9 @@ import { splitAcrossDays, dayKey, prevDayKey, MS } from '../core/time';
 
 /** Maximum wall-clock time a single segment may credit (sleep/hibernation guard). */
 export const SEGMENT_CAP_MS = 120_000;
-/** Activity evidence window: credit cannot extend past lastEventAt + this. */
-export const EVENT_GRACE_MS = 60_000;
+/** Activity evidence window: credit cannot extend past lastEventAt + this.
+ *  Sized above the 30s heartbeat so normal alarm jitter never clips real time. */
+export const EVENT_GRACE_MS = 90_000;
 /** Streaks and "tracked day" counters need at least this much time. */
 export const MIN_TRACKED_DAY_MS = 60_000;
 
@@ -181,7 +182,7 @@ export class Tracker {
       paused: true,
     };
     await this.persistState();
-    return flushed;
+    return { ...flushed, paused: true };
   }
 
   /**
@@ -224,6 +225,10 @@ export class Tracker {
 
     state.lastFlushAt = now;
     state.lastEventAt = now;
+    // CRITICAL: the segment is consumed whether or not it credited anything —
+    // this is what makes flush idempotent (no double-counting on the next
+    // heartbeat, and paused periods can never leak in later).
+    state.segmentStart = now;
     if (reason === 'final') state.paused = true;
     await this.persistState();
 

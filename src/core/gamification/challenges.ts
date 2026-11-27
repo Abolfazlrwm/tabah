@@ -38,18 +38,18 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'stay-under',
     title: 'Stay under {target} today',
-    description: 'Beat your own pace. 80% of yesterday, rounded kindly.',
+    description: 'Beat your own pace. 80% of yesterday, rounded kindly. Certified at day\'s end.',
     unit: 'ms',
     target: (yesterday) => {
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return 2 * MS.hour;
       return round15((yesterday.totalMs * 0.8) / MS.minute) * MS.minute;
     },
-    check: (today, target) => today.totalMs > 0 && today.totalMs < target,
+    check: (today, target, lateInDay) => lateInDay && today.totalMs > 0 && today.totalMs < target,
   },
   {
     id: 'beat-yesterday',
     title: 'End today under {target}',
-    description: 'Less time than yesterday, checked after 8 PM.',
+    description: 'Less time than yesterday. Certified at day\'s end.',
     unit: 'ms',
     target: (yesterday) => {
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return null;
@@ -60,15 +60,15 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'no-binge',
     title: 'Keep every site under {target}',
-    description: 'No single site may eat your whole day.',
+    description: 'No single site may eat your whole day. Certified at day\'s end.',
     unit: 'ms',
     target: (yesterday) => {
       const top = topDomain(yesterday);
       if (!top) return null;
       return round15(Math.max(45, (top.ms / MS.minute) * 1.2)) * MS.minute;
     },
-    check: (today, target) => {
-      if (today.totalMs < 15 * MS.minute) return false;
+    check: (today, target, lateInDay) => {
+      if (!lateInDay || today.totalMs < 15 * MS.minute) return false;
       let top = 0;
       for (const d of Object.values(today.byDomain)) top = Math.max(top, d.ms);
       return top < target;
@@ -77,21 +77,22 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'focus-sites',
     title: 'Visit {target} sites or fewer',
-    description: 'A quiet day across the whole internet.',
+    description: 'A quiet day across the whole internet. Certified at day\'s end.',
     unit: 'count',
     target: () => 6,
-    check: (today, target) => today.totalMs >= 30 * MS.minute && Object.keys(today.byDomain).length <= target,
+    check: (today, target, lateInDay) =>
+      lateInDay && today.totalMs >= 30 * MS.minute && Object.keys(today.byDomain).length <= target,
   },
   {
     id: 'no-tab-storm',
     title: 'Fewer than {target} tab switches',
-    description: 'Your tabs called. They want a break.',
+    description: 'Your tabs called. They want a break. Certified at day\'s end.',
     unit: 'count',
     target: (yesterday) => {
       const base = yesterday?.visitCount ?? 0;
       return Math.min(60, Math.max(12, base + 5));
     },
-    check: (today, target) => today.totalMs >= 30 * MS.minute && today.visitCount < target,
+    check: (today, target, lateInDay) => lateInDay && today.totalMs >= 30 * MS.minute && today.visitCount < target,
   },
 ];
 

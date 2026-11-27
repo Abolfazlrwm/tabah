@@ -11,6 +11,20 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Semantic tokens — mirror CSS variables in src/styles/tokens.css
+        bg: 'rgb(var(--c-bg) / <alpha-value>)',
+        'bg-deep': 'rgb(var(--c-bg-deep) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        'surface-2': 'rgb(var(--c-surface-2) / <alpha-value>)',
+        line: 'rgb(var(--c-line) / <alpha-value>)',
+        text: 'rgb(var(--c-text) / <alpha-value>)',
+        muted: 'rgb(var(--c-muted) / <alpha-value>)',
+        primary: 'rgb(var(--c-primary) / <alpha-value>)',
+        'primary-soft': 'rgb(var(--c-primary-soft) / <alpha-value>)',
+        accent: 'rgb(var(--c-accent) / <alpha-value>)',
+        success: 'rgb(var(--c-success) / <alpha-value>)',
+        warning: 'rgb(var(--c-warning) / <alpha-value>)',
+        danger: 'rgb(var(--c-danger) / <alpha-value>)',
         // Neutrals — deep charcoal & near-black
         ink: {
           950: '#08080d',

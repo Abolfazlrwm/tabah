@@ -1,0 +1,335 @@
+/**
+ * TABAH! — Settings tab: tracking prefs, exclusions, roasts, data controls, privacy.
+ * All destructive actions require confirmation; import runs strict validation.
+ */
+
+import { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Download,
+  Eye,
+  FileJson,
+  Info,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useAppStore } from '../../store/useAppStore';
+import { Button, Card, Chip, ConfirmDialog, SectionTitle, Toggle } from '../../components/ui';
+import type { ImportPreview, RoastIntensity } from '../../core/types';
+import { buildImportPreview } from '../../core/transfer';
+import { formatDuration } from '../../core/time';
+
+export function SettingsTab() {
+  const snap = useAppStore();
+  const [newSite, setNewSite] = useState('');
+  const [siteError, setSiteError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [importRaw, setImportRaw] = useState<string | null>(null);
+  const [importMode, setImportMode] = useState<'replace' | 'merge'>('merge');
+  const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onPickFile = async (file: File | undefined) => {
+    if (!file) return;
+    const raw = await file.text();
+    const preview = buildImportPreview(raw);
+    setImportRaw(raw);
+    setImportPreview(preview);
+    setImportMessage(null);
+  };
+
+  const confirmImport = () => {
+    if (!importRaw) return;
+    const result = snap.importStats(importRaw, importMode);
+    setImportMessage({ ok: result.ok, text: result.message });
+    setImportPreview(null);
+    setImportRaw(null);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const submitSite = async () => {
+    setSiteError(null);
+    if (!newSite.trim()) return;
+    const ok = await snap.addExcludedSite(newSite);
+    if (!ok) {
+      setSiteError('Enter a valid domain, e.g. "bank.com" or "*.google.com".');
+      return;
+    }
+    setNewSite('');
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div>
+        <h1 className="text-head font-semibold tracking-tight">Settings</h1>
+        <p className="text-2xs text-muted mt-0.5">Everything is stored locally in your browser profile. Nothing leaves your machine.</p>
+      </div>
+
+      {/* Tracking */}
+      <Card>
+        <SectionTitle title="Tracking" />
+        <div className="space-y-4">
+          <Toggle
+            checked={snap.settings.trackingEnabled}
+            onChange={(v) => void snap.updateSettings({ trackingEnabled: v })}
+            label="Track website usage"
+            description="Master switch. When off, nothing is recorded and the dashboard freezes in time."
+          />
+          <Toggle
+            checked={snap.settings.achievementNotifications}
+            onChange={(v) => void snap.updateSettings({ achievementNotifications: v })}
+            label="Achievement notifications"
+            description="Toast when a badge unlocks (achievements themselves are always evaluated)."
+          />
+        </div>
+      </Card>
+
+      {/* Exclusions */}
+      <Card>
+        <SectionTitle title="Excluded websites" hint="Excluded sites get zero stats, zero roasts, zero memories." />
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newSite}
+            onChange={(e) => {
+              setNewSite(e.target.value);
+              setSiteError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void submitSite();
+            }}
+            placeholder="example.com  ·  *.google.com"
+            className="min-w-0 flex-1 rounded-tile border border-line/25 bg-surface-2/60 px-3 py-2 text-micro placeholder:text-muted/60 focus:border-primary/50 focus:outline-none"
+            aria-label="Domain to exclude"
+          />
+          <Button onClick={() => void submitSite()} disabled={!newSite.trim()}>
+            Exclude
+          </Button>
+        </div>
+        {siteError && <p className="text-2xs text-danger mt-2">{siteError}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {snap.settings.excludedSites.length === 0 ? (
+            <p className="text-2xs text-muted">No exclusions — every trackable site counts right now.</p>
+          ) : (
+            snap.settings.excludedSites.map((site) => (
+              <Chip key={site} tone="danger" onRemove={() => void snap.removeExcludedSite(site)}>
+                {site}
+              </Chip>
+            ))
+          )}
+        </div>
+        <p className="text-2xs text-muted mt-3">
+          Excluding a domain also blocks its subdomains. Exclusions apply retroactively to future tracking only — past stats stay put.
+        </p>
+      </Card>
+
+      {/* Roast intensity */}
+      <Card>
+        <SectionTitle title="Roast intensity" hint="How hard should the tracker judge you?" />
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { id: 'gentle', label: 'Gentle', desc: 'Soft nudges' },
+              { id: 'savage', label: 'Savage', desc: 'The house voice' },
+              { id: 'nuclear', label: 'Nuclear', desc: 'Maximum drama' },
+            ] as { id: RoastIntensity; label: string; desc: string }[]
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => void snap.updateSettings({ roastIntensity: opt.id })}
+              className={`rounded-tile border p-3 text-left transition-all duration-fast ${
+                snap.settings.roastIntensity === opt.id
+                  ? 'border-primary/50 bg-primary/15 text-primary-soft shadow-glow-sm'
+                  : 'border-line/20 bg-surface-2/50 text-muted hover:text-text'
+              }`}
+            >
+              <div className="text-micro font-semibold capitalize">{opt.label}</div>
+              <div className="text-2xs mt-0.5">{opt.desc}</div>
+            </button>
+          ))}
+        </div>
+        <p className="text-2xs text-muted mt-3">Roasts are generated from your real numbers only — never fake statistics.</p>
+      </Card>
+
+      {/* Appearance */}
+      <Card>
+        <SectionTitle title="Appearance" />
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: 'dark', label: 'Dark', desc: 'Deep charcoal + purple' },
+              { id: 'light', label: 'Light', desc: 'Bright & clean' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => void snap.updateSettings({ theme: opt.id })}
+              className={`rounded-tile border p-3 text-left transition-all duration-fast ${
+                snap.settings.theme === opt.id
+                  ? 'border-primary/50 bg-primary/15 text-primary-soft'
+                  : 'border-line/20 bg-surface-2/50 text-muted hover:text-text'
+              }`}
+            >
+              <div className="text-micro font-semibold">{opt.label}</div>
+              <div className="text-2xs mt-0.5">{opt.desc}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {/* Data controls */}
+      <Card>
+        <SectionTitle title="Your data" hint="Export, import or nuke — all local, all yours." />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="soft" onClick={() => snap.exportStats()}>
+            <Download size={14} /> Export stats (JSON)
+          </Button>
+          <Button variant="soft" onClick={() => fileRef.current?.click()}>
+            <Upload size={14} /> Import stats
+          </Button>
+          <Button variant="danger" onClick={() => setConfirmReset(true)}>
+            <Trash2 size={14} /> Reset all usage data
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => void onPickFile(e.target.files?.[0])}
+            aria-hidden
+          />
+        </div>
+
+        {importPreview && (
+          <div className="animate-pop-in mt-4 rounded-tile border border-line/25 bg-surface-2/60 p-4">
+            <div className="flex items-center gap-2 text-micro font-semibold">
+              <FileJson size={15} className="text-primary-soft" />
+              {importPreview.valid ? 'Valid TABAH! export found' : 'Import rejected'}
+            </div>
+            {importPreview.valid ? (
+              <>
+                <ul className="mt-2 space-y-1 text-2xs text-muted">
+                  <li>
+                    <span className="font-medium text-text">{importPreview.dayCount}</span> day(s) of usage
+                    {importPreview.daySpan && (
+                      <>
+                        {' '}
+                        ({importPreview.daySpan.from} → {importPreview.daySpan.to})
+                      </>
+                    )}
+                  </li>
+                  <li>Tracked time inside: {formatDuration(importPreview.totalMs)}</li>
+                  <li>Schema version: {importPreview.importedVersion}</li>
+                  <li>
+                    Exported:{' '}
+                    {importPreview.exportDate
+                      ? new Date(importPreview.exportDate).toLocaleString()
+                      : 'unknown date'}
+                  </li>
+                </ul>
+                <div className="mt-3 flex items-center gap-2">
+                  <select
+                    value={importMode}
+                    onChange={(e) => setImportMode(e.target.value as 'replace' | 'merge')}
+                    className="rounded-tile border border-line/25 bg-surface px-2.5 py-1.5 text-2xs"
+                    aria-label="Import mode"
+                  >
+                    <option value="merge">Merge with current data</option>
+                    <option value="replace">Replace current data</option>
+                  </select>
+                  <Button size="sm" onClick={confirmImport}>
+                    Import now
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setImportPreview(null);
+                      setImportRaw(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+                {importMode === 'replace' && (
+                  <p className="mt-2 flex items-start gap-1.5 text-2xs text-warning">
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                    Replace mode overwrites your current days, XP and achievements. This cannot be undone.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="mt-2 text-2xs text-danger">{importPreview.error}</p>
+            )}
+          </div>
+        )}
+
+        {importMessage && (
+          <p className={`mt-3 text-2xs ${importMessage.ok ? 'text-success' : 'text-danger'}`}>{importMessage.text}</p>
+        )}
+
+        <ConfirmDialog
+          open={confirmReset}
+          title="Reset all usage data?"
+          message="This deletes every tracked day, XP, streak, challenge and achievement. Settings and exclusions are kept. There is no undo — export first if you might miss the memories."
+          confirmLabel="Delete everything"
+          danger
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            void snap.resetUsage();
+            setConfirmReset(false);
+            setImportMessage({ ok: true, text: 'All usage data wiped. A fresh start, clean slate, zero sins.' });
+          }}
+        />
+      </Card>
+
+      {/* Privacy */}
+      <Card>
+        <SectionTitle title="Privacy — what TABAH! knows" />
+        <div className="space-y-3 text-micro leading-relaxed">
+          <div className="flex items-start gap-2.5">
+            <Eye size={15} className="mt-0.5 shrink-0 text-primary-soft" />
+            <p>
+              <span className="font-semibold">Tracked:</span> which <span className="font-semibold">hostname</span> is open in the active
+              tab of the focused Chrome window, for how long, and how many times you switched to it. That is the entire dataset.
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />
+            <p>
+              <span className="font-semibold">Never tracked:</span> page content, URLs' paths or query strings, passwords, form data,
+              incognito windows, or anything you type. Full URLs are discarded immediately after the hostname is extracted.
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <Info size={15} className="mt-0.5 shrink-0 text-warning" />
+            <p>
+              <span className="font-semibold">Storage:</span> everything lives in your browser's local profile storage
+              (<code className="rounded bg-surface-2 px-1">chrome.storage.local</code>). No server, no account, no analytics service,
+              no third-party requests — the extension works fully offline.
+            </p>
+          </div>
+          <div className="rounded-tile border border-line/20 bg-surface-2/50 p-3">
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted">Why each permission exists</p>
+            <ul className="mt-2 space-y-1.5 text-2xs text-muted">
+              <li><code className="text-text">tabs</code> — read the active tab's URL to know the hostname; never its content.</li>
+              <li><code className="text-text">storage</code> — keep your stats and settings on this device only.</li>
+              <li><code className="text-text">alarms</code> — periodic 30s heartbeat so suspended time is accounted correctly.</li>
+              <li><code className="text-text">idle</code> — pause tracking when you're away or the machine is locked.</li>
+              <li><code className="text-text">favicon</code> — show site icons from Chrome's local cache.</li>
+              <li><code className="text-text">notifications</code> — achievement toasts (can be turned off above).</li>
+            </ul>
+          </div>
+          <p className="text-2xs text-muted">
+            Time only accrues while Chrome is focused and you are active; switching apps, locking the screen or going idle pauses
+            the clock automatically.
+          </p>
+        </div>
+      </Card>
+    </div>
+  );
+}

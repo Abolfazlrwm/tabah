@@ -53,7 +53,7 @@ export function defaultProfile(): Profile {
   };
 }
 
-function defaultMeta(now: number): Meta {
+export function defaultMeta(now: number): Meta {
   return { installedAt: now, lastWriteAt: now };
 }
 

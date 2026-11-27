@@ -1,0 +1,136 @@
+/**
+ * TABAH! — time & date math utilities.
+ *
+ * All date keys are LOCAL calendar days in `YYYY-MM-DD` form (locale-free),
+ * because usage stats must match what the user perceives as "today".
+ * Pure functions only — the background service worker and the UI both use
+ * these, so they must never touch chrome.* APIs.
+ */
+
+export const MS = {
+  second: 1_000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+} as const;
+
+/** Local date key `YYYY-MM-DD` for a given epoch ms. */
+export function dayKey(ms: number, offsetHours = 0): string {
+  const d = new Date(ms + offsetHours * MS.hour);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Epoch ms of local midnight that starts the given day key. */
+export function dayStart(day: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1, 0, 0, 0, 0).getTime();
+}
+
+/** Epoch ms of local midnight that starts "tomorrow" relative to `ms`. */
+export function nextDayStart(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+}
+
+/** Day key of the previous local day. */
+export function prevDayKey(key: string): string {
+  return dayKey(dayStart(key) - 1);
+}
+
+/** Day key of the next local day. */
+export function nextDayKey(key: string): string {
+  return dayKey(dayStart(key) + MS.day);
+}
+
+/** Whole days between two day keys (b - a). Pure calendar math. */
+export function dayDiff(a: string, b: string): number {
+  return Math.round((dayStart(b) - dayStart(a)) / MS.day);
+}
+
+/**
+ * Split an accrual segment `[start, start + ms)` at local midnights.
+ * Returns one `(dayKey, portionMs)` pair per day touched, in order.
+ * Used so that time accrued across midnight is booked to the right day.
+ */
+export function splitAcrossDays(start: number, ms: number): { day: string; ms: number }[] {
+  if (ms <= 0) return [];
+  const out: { day: string; ms: number }[] = [];
+  let cursor = start;
+  let remaining = ms;
+  while (remaining > 0) {
+    const boundary = nextDayStart(cursor);
+    const inThisDay = Math.min(remaining, boundary - cursor);
+    out.push({ day: dayKey(cursor), ms: inThisDay });
+    remaining -= inThisDay;
+    cursor += inThisDay;
+  }
+  return out;
+}
+
+/** "2h 34m" / "45m" / "<1m" — human-friendly duration formatting. */
+export function formatDuration(ms: number): string {
+  if (ms <= 0) return '0m';
+  const totalMinutes = Math.floor(ms / MS.minute);
+  if (totalMinutes < 1) return '<1m';
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+/** Compact clock form "02:34" (h:mm) or "0:45" — used in dense charts. */
+export function formatClock(ms: number): string {
+  const totalMinutes = Math.floor(ms / MS.minute);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+/** Round-trip safe percentage (0–100, one decimal). */
+export function pct(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return Math.round((part / whole) * 1000) / 10;
+}
+
+/**
+ * Small deterministic PRNG (mulberry32). Used by the roast engine and daily
+ * challenge generator so results are stable per seed instead of re-randomizing
+ * on every render.
+ */
+export function seededRandom(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Pick a deterministic item from a list given a seed. */
+export function seededPick<T>(list: T[], seed: string): T {
+  const r = seededRandom(seed)();
+  return list[Math.floor(r * list.length) % list.length] as T;
+}
+
+/** Start (local) of the week containing `ms` — weeks start Monday. */
+export function weekStart(ms: number): number {
+  const d = new Date(ms);
+  const day = (d.getDay() + 6) % 7; // Monday = 0
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - day).getTime();
+}
+
+/** Hour of day (0-23) in local time. */
+export function hourOfDay(ms: number): number {
+  return new Date(ms).getHours();
+}

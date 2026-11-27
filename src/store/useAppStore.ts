@@ -1,0 +1,396 @@
+/**
+ * TABAH! — UI application store (Zustand).
+ *
+ * Single source of truth for both the popup and the dashboard: loads the
+ * persisted TabahData (or the demo fixture outside an extension context),
+ * derives aggregates, challenges and gamification views, and exposes every
+ * mutation the UI needs. Storage is the only persistence path — the store
+ * never invents usage data.
+ */
+
+import { create } from 'zustand';
+import type {
+  AchievementDef,
+  ChallengeState,
+  DayAggregate,
+  DayStats,
+  ImportMode,
+  PeriodAggregate,
+  Profile,
+  Settings,
+  TabahData,
+  TrackingState,
+} from '../core/types';
+import { TabahStore, defaultProfile, defaultSettings } from '../core/storage';
+import { aggregateDay, aggregateRange, trailingDayKeys, topDomain } from '../core/aggregations';
+import { dayKey, dayStart, MS, seededRandom } from '../core/time';
+import { isExcluded } from '../core/urls';
+import { levelProgress, type LevelProgress } from '../core/gamification/xp';
+import { CHALLENGE_MAP } from '../core/gamification/challenges';
+import { challengeDisplay } from '../core/gamification/engine';
+import { ACHIEVEMENTS } from '../core/gamification/achievements';
+import { formatDuration } from '../core/time';
+import { buildExportBundle, applyImport, buildImportPreview, exportFilename } from '../core/transfer';
+import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
+import { buildDemoData } from './demoData';
+
+export interface ChallengeView {
+  id: string;
+  title: string;
+  description: string;
+  status: ChallengeState['status'];
+  /** Real numeric target (ms or count) for progress bars. */
+  target: number;
+  unit: 'ms' | 'count';
+}
+
+export interface AchievementView {
+  def: AchievementDef;
+  unlockedAt: number | null;
+  seen: boolean;
+}
+
+export interface AppSnapshot {
+  ready: boolean;
+  demo: boolean;
+  /** Wall-clock at last refresh — drives "today" computations. */
+  now: number;
+  today: DayAggregate | null;
+  yesterday: DayAggregate | null;
+  last7: PeriodAggregate;
+  last30: PeriodAggregate;
+  /** Last 14 day slots incl. zero-usage days — chart-friendly. */
+  history14: DayAggregate[];
+  /** Today's domains by most recent visit (recent activity feed). */
+  recentActivity: { domain: string; lastVisit: number; visits: number }[];
+  profile: Profile;
+  settings: Settings;
+  trackingState: TrackingState | null;
+  level: LevelProgress;
+  challenges: ChallengeView[];
+  achievements: AchievementView[];
+}
+
+interface AppStore extends AppSnapshot {
+  init: () => Promise<void>;
+  refresh: () => Promise<void>;
+  requestFlush: () => Promise<void>;
+  markAchievementsSeen: () => Promise<void>;
+  updateSettings: (patch: Partial<Settings>) => Promise<void>;
+  addExcludedSite: (site: string) => Promise<boolean>;
+  removeExcludedSite: (site: string) => Promise<void>;
+  resetUsage: () => Promise<void>;
+  exportStats: () => void;
+  importStats: (raw: string, mode: ImportMode) => { ok: boolean; message: string };
+}
+
+// ---------------------------------------------------------------------------
+// Demo mode plumbing
+// ---------------------------------------------------------------------------
+
+let demoData: TabahData | null = null;
+function getDemo(): TabahData {
+  if (!demoData) demoData = buildDemoData();
+  return demoData;
+}
+
+/** Demo-mode store stand-in: reads/writes only the in-memory fixture. */
+const demoStore: TabahStore = new TabahStore(
+  {
+    async get(keys) {
+      const data = getDemo();
+      const out: Record<string, unknown> = {};
+      const wanted = Array.isArray(keys) ? keys : typeof keys === 'string' ? [keys] : keys ? Object.keys(keys) : [];
+      for (const k of wanted) {
+        if (k === 'tabah:data') out[k] = data;
+      }
+      return out;
+    },
+    async set(items) {
+      if (items['tabah:data']) demoData = items['tabah:data'] as TabahData;
+    },
+    async remove() {
+      /* demo only */
+    },
+  },
+  () => Date.now(),
+);
+
+function activeStore(): TabahStore {
+  return isExtensionContext() ? new TabahStore(chromeLocalAdapter()) : demoStore;
+}
+
+// The UI uses a fresh TabahStore per call so it always sees storage updates
+// written by the background worker or other pages.
+function chromeLocalAdapter() {
+  return {
+    async get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>> {
+      return chrome.storage.local.get(keys ?? null) as Promise<Record<string, unknown>>;
+    },
+    async set(items: Record<string, unknown>): Promise<void> {
+      await chrome.storage.local.set(items);
+    },
+    async remove(keys: string | string[]): Promise<void> {
+      await chrome.storage.local.remove(keys);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot derivation
+// ---------------------------------------------------------------------------
+
+function emptyAggregate(dateKey: string): DayAggregate {
+  return { date: dateKey, totalMs: 0, visits: 0, domains: [] };
+}
+
+function deriveSnapshot(data: TabahData, now: number, trackingState: TrackingState | null): AppSnapshot {
+  const todayKey = dayKey(now);
+  const yesterdayKey = dayKey(now - MS.day);
+  const todayStats = data.days[todayKey] ?? null;
+  const today = todayStats ? aggregateDay(todayStats) : null;
+  const yesterday = data.days[yesterdayKey] ? aggregateDay(data.days[yesterdayKey] as DayStats) : null;
+  const last7 = aggregateRange(data.days, trailingDayKeys(todayKey, 7)[0] ?? todayKey, todayKey);
+  const last30 = aggregateRange(data.days, trailingDayKeys(todayKey, 30)[0] ?? todayKey, todayKey);
+
+  const history14: DayAggregate[] = trailingDayKeys(todayKey, 14).map((key) =>
+    data.days[key] ? aggregateDay(data.days[key] as DayStats) : emptyAggregate(key),
+  );
+
+  const yesterdayStats = data.days[yesterdayKey] ?? null;
+  const challenges = data.profile.challenges.date === todayKey
+    ? data.profile.challenges.items.map((item) => {
+        const def = CHALLENGE_MAP.get(item.id);
+        const target = def?.target(yesterdayStats) ?? 0;
+        return {
+          id: item.id,
+          title: def ? challengeDisplay(def, target, formatDuration) : item.id,
+          description: def?.description ?? '',
+          status: item.status,
+          target,
+          unit: def?.unit ?? ('ms' as const),
+        };
+      })
+    : [];
+
+  const achievements: AchievementView[] = ACHIEVEMENTS.map((def) => {
+    const state = data.profile.achievements[def.id];
+    return { def, unlockedAt: state?.unlockedAt ?? null, seen: state?.seen ?? false };
+  });
+
+  const recentActivity = todayStats
+    ? Object.values(todayStats.byDomain)
+        .map((d) => ({ domain: d.domain, lastVisit: d.lastVisit, visits: d.visits }))
+        .sort((a, b) => b.lastVisit - a.lastVisit)
+        .slice(0, 8)
+    : [];
+
+  return {
+    ready: true,
+    demo: !isExtensionContext(),
+    now,
+    today,
+    yesterday,
+    last7,
+    last30,
+    history14,
+    recentActivity,
+    profile: data.profile,
+    settings: data.settings,
+    trackingState,
+    level: levelProgress(data.profile),
+    challenges,
+    achievements,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Store
+// ---------------------------------------------------------------------------
+
+const initialSnapshot: AppSnapshot = {
+  ready: false,
+  demo: !isExtensionContext(),
+  now: Date.now(),
+  today: null,
+  yesterday: null,
+  last7: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
+  last30: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
+  history14: [],
+  recentActivity: [],
+  profile: { ...defaultProfile() },
+  settings: { ...defaultSettings() },
+  trackingState: null,
+  level: { level: 1, xp: 0, nextLevelXp: 50, intoLevel: 0, bandSize: 50, progress: 0 },
+  challenges: [],
+  achievements: ACHIEVEMENTS.map((def) => ({ def, unlockedAt: null, seen: false })),
+};
+
+export const useAppStore = create<AppStore>((set, get) => ({
+  ...initialSnapshot,
+
+  async init() {
+    applyTheme(get().settings.theme);
+    await get().refresh();
+  },
+
+  async refresh() {
+    const now = Date.now();
+    const store = activeStore();
+    const data = await store.load();
+    const trackingState = await store.loadTrackingState();
+    set(deriveSnapshot(data, now, trackingState));
+    applyTheme(data.settings.theme);
+  },
+
+  async requestFlush() {
+    if (!isExtensionContext()) {
+      await get().refresh();
+      return;
+    }
+    await sendToBackground({ type: 'flush' });
+    await get().refresh();
+  },
+
+  async markAchievementsSeen() {
+    const unseen = get().achievements.filter((a) => a.unlockedAt !== null && !a.seen);
+    if (unseen.length === 0) return;
+    const store = activeStore();
+    await store.mutate((data) => {
+      for (const a of unseen) {
+        const state = data.profile.achievements[a.def.id];
+        if (state) state.seen = true;
+      }
+    });
+    if (isExtensionContext()) {
+      for (const a of unseen) await sendToBackground({ type: 'achievementSeen', id: a.def.id });
+    }
+    await get().refresh();
+  },
+
+  async updateSettings(patch) {
+    const store = activeStore();
+    await store.mutate((data) => {
+      data.settings = { ...data.settings, ...patch };
+    });
+    if (patch.theme) applyTheme(patch.theme);
+    await get().refresh();
+  },
+
+  async addExcludedSite(site) {
+    const trimmed = site.trim().toLowerCase();
+    if (!/^[a-z0-9*.-]+\.[a-z]{2,}$/i.test(trimmed.replace(/^\*\./, ''))) return false;
+    const store = activeStore();
+    let added = false;
+    await store.mutate((data) => {
+      if (!isExcluded(trimmed, data.settings.excludedSites)) {
+        data.settings.excludedSites = [...data.settings.excludedSites, trimmed].sort();
+        added = true;
+      }
+    });
+    await get().refresh();
+    return added;
+  },
+
+  async removeExcludedSite(site) {
+    const store = activeStore();
+    await store.mutate((data) => {
+      data.settings.excludedSites = data.settings.excludedSites.filter((s) => s !== site);
+    });
+    await get().refresh();
+  },
+
+  async resetUsage() {
+    const store = activeStore();
+    await store.mutate((data) => {
+      data.days = {};
+      data.profile = defaultProfile();
+    });
+    await store.clearTrackingState();
+    await get().refresh();
+  },
+
+  exportStats() {
+    const store = activeStore();
+    void store.load().then((data) => {
+      const bundle = buildExportBundle(data);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      downloadBlob(exportFilename(), blob);
+    });
+  },
+
+  importStats(raw, mode) {
+    const preview = buildImportPreview(raw);
+    if (!preview.valid) {
+      return { ok: false, message: preview.error ?? 'Import failed validation.' };
+    }
+    const bundle = JSON.parse(raw) as Parameters<typeof applyImport>[1];
+    const store = activeStore();
+    void store.mutate((data) => {
+      applyImport(data, bundle, mode);
+    });
+    void get().refresh();
+    return {
+      ok: true,
+      message: `Imported ${preview.dayCount} day(s) (${mode} mode). Your stats just gained weight.`,
+    };
+  },
+}));
+
+// ---------------------------------------------------------------------------
+// Helpers shared by components
+// ---------------------------------------------------------------------------
+
+export function applyTheme(theme: Settings['theme']): void {
+  const root = document.documentElement;
+  root.classList.toggle('theme-light', theme === 'light');
+  root.classList.toggle('theme-dark', theme === 'dark');
+}
+
+/** Deterministic pseudo-now for tests/demo: keeps "today" computations honest. */
+export function effectiveNow(snapshot: AppSnapshot): number {
+  return snapshot.now;
+}
+
+/** Build the roast/mascot context from the current snapshot. */
+export function roastContext(
+  snapshot: AppSnapshot,
+): { today: DayStats | null; yesterday: DayStats | null; week: PeriodAggregate; now: number } & Record<string, unknown> {
+  const todayKey = dayKey(snapshot.now);
+  const yesterdayKey = dayKey(snapshot.now - MS.day);
+  const today = snapshot.today
+    ? ({ date: todayKey, totalMs: snapshot.today.totalMs, visitCount: snapshot.today.visits, byDomain: domainMapFromAggregate(snapshot.today) } as DayStats)
+    : null;
+  const yesterday = snapshot.yesterday
+    ? ({ date: yesterdayKey, totalMs: snapshot.yesterday.totalMs, visitCount: snapshot.yesterday.visits, byDomain: domainMapFromAggregate(snapshot.yesterday) } as DayStats)
+    : null;
+  return {
+    today,
+    yesterday,
+    week: snapshot.last7,
+    now: snapshot.now,
+  };
+}
+
+// Aggregates keep DomainUsage (with share); roasts want the raw DomainStats
+// map — rebuild it without inventing numbers.
+function domainMapFromAggregate(agg: DayAggregate): DayStats['byDomain'] {
+  const map: DayStats['byDomain'] = {};
+  for (const d of agg.domains) {
+    map[d.domain] = {
+      domain: d.domain,
+      ms: d.ms,
+      visits: d.visits,
+      firstVisit: 0,
+      lastVisit: 0,
+    };
+  }
+  return map;
+}
+
+/** Pseudo-random but stable accent pick — used only for styling, never data. */
+export function styleSeed(seed: string): number {
+  return Math.floor(seededRandom(seed)() * 1000);
+}
+
+export { topDomain, dayStart };

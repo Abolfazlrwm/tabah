@@ -1,0 +1,30 @@
+# Contributing to TABAH!
+
+Thanks for wanting to make the internet's most honest usage tracker better. A few ground rules keep it that way.
+
+## Ground rules
+
+1. **Privacy is non-negotiable.** No new permissions without an overwhelming reason and a written justification in the README. Never read page content, full URLs, form data or anything typed. Never add network calls, telemetry or remote code.
+2. **Roasts use real data only.** Any number shown to the user must come from stored statistics. The test suite enforces this (`tests/roast.test.ts` — the honesty invariant). Keep it passing.
+3. **Gamification must not reward binging.** XP comes from challenges, streaks, achievements and healthy behaviour — never per-minute of browsing.
+4. **The tracking engine stays chrome-free.** `src/background/tracker.ts` and everything in `src/core/` must not import `chrome.*` directly; the service-worker shell translates events into plain calls. This keeps the state machine unit-testable.
+5. **No placeholder functionality.** Buttons work, charts are fed real aggregates, empty states explain themselves.
+
+## Development workflow
+
+```bash
+npm install
+npm run dev        # watch build → reload the unpacked extension in Chrome
+npm run test       # vitest suite (must pass before every commit)
+npm run lint       # eslint
+npm run typecheck  # strict tsc
+npm run build && npm run verify   # production build + dist validation
+```
+
+- Branch from `main`, keep PRs focused, and follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(tracking): …`, `fix(storage): …`, `test(roast): …`).
+- Tests are mandatory for anything touching `src/core/` or `src/background/`. If you add a persisted-field, bump the schema version and add a migration in `src/core/storage.ts` — plus a test.
+- New UI should reuse the design tokens in `src/styles/tokens.css` / `tailwind.config.ts` rather than raw hex values, and must have loading, empty and error states.
+
+## Releases
+
+Maintainers bump the version in `package.json` + `public/manifest.json`, update `CHANGELOG.md`, run the full pipeline (`test`, `lint`, `typecheck`, `build`, `verify`), tag `vX.Y.Z` with an annotated tag, and attach the `npm run zip` archive to the GitHub release.

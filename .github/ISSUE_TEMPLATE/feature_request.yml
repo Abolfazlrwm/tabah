@@ -1,0 +1,49 @@
+name: ✨ Feature request
+description: Suggest an idea for TABAH! — stats, roasts, gamification, anything.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome! One constraint to keep in mind: TABAH! never adds servers,
+        accounts, or anything that would send your data off the device.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What are you trying to learn or do that TABAH! doesn't support yet?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would it look like in the popup or dashboard?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tracking / aggregations
+        - Dashboard charts or views
+        - Popup
+        - Roast engine
+        - Gamification
+        - Privacy / exclusions
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Sanity checks
+      options:
+        - label: This keeps TABAH! 100% local (no server, no account, no analytics)
+          required: true
+        - label: I checked the Roadmap section in the README and this isn't already listed

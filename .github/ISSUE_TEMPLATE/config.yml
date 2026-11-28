@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Privacy questions
+    url: https://github.com/Abolfazlrwm/tabah#privacy
+    about: How TABAH! handles your data — read this before opening an issue.

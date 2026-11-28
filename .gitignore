@@ -7,8 +7,12 @@ release/
 *.tsbuildinfo
 
 # environment / secrets
+.env
 .env.local
 *.log
+
+# stray environment lockfiles (project uses npm/package-lock.json)
+bun.lock
 
 # tooling
 coverage/

@@ -1,0 +1,76 @@
+name: 🐞 Bug report
+description: Something in TABAH! is broken, wrong, or tracked incorrectly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! TABAH! is privacy-first and fully local — please never paste
+        full browsing history. Hostnames and numbers from your own stats are fine.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tracking (time counting / visits)
+        - Popup UI
+        - Dashboard UI (Overview / Websites / Insights / Achievements / Settings)
+        - Roast engine
+        - Gamification (XP / achievements / challenges / streaks)
+        - Export / Import
+        - Build or packaging
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect to see instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. …
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: TABAH! version
+      placeholder: v1.0.0 (from the popup header or the release ZIP name)
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & OS
+      placeholder: Chrome 131 / Windows 11, Brave 1.73 / macOS 15, …
+    validations:
+      required: true
+
+  - type: dropdown
+    id: preview-mode
+    attributes:
+      label: Did it happen in preview mode (sample data) too?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or console output
+      description: Optional. Remove anything you don't want to share.

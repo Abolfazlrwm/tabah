@@ -24,7 +24,9 @@ npm run build && npm run verify   # production build + dist validation
 - Branch from `main`, keep PRs focused, and follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(tracking): …`, `fix(storage): …`, `test(roast): …`).
 - Tests are mandatory for anything touching `src/core/` or `src/background/`. If you add a persisted-field, bump the schema version and add a migration in `src/core/storage.ts` — plus a test.
 - New UI should reuse the design tokens in `src/styles/tokens.css` / `tailwind.config.ts` rather than raw hex values, and must have loading, empty and error states.
+- CI runs on every push and PR (typecheck · lint · tests with coverage · build · verify). A green checkmark is required to merge.
+- Please note that this project is released with a [Code of Conduct](CODE_OF_CONDUCT.md) — by participating you agree to uphold it.
 
 ## Releases
 
-Maintainers bump the version in `package.json` + `public/manifest.json`, update `CHANGELOG.md`, run the full pipeline (`test`, `lint`, `typecheck`, `build`, `verify`), tag `vX.Y.Z` with an annotated tag, and attach the `npm run zip` archive to the GitHub release.
+Maintainers bump the version in `package.json` + `public/manifest.json`, add the `CHANGELOG.md` section, then push an annotated tag `vX.Y.Z`. The **Release workflow** takes it from there: it runs the full quality gate, builds, verifies, packages the ZIP (`npm run zip`) and publishes the GitHub release with the extracted CHANGELOG notes — no manual uploads.

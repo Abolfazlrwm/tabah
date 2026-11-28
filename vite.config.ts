@@ -37,5 +37,13 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**'],
+      // DOM entry points only mount the app — every branch below is exercised
+      // through the real modules, so counting the mount boilerplate is noise.
+      exclude: ['src/popup/main.tsx', 'src/dashboard/main.tsx'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

@@ -2,6 +2,22 @@
 
 All notable changes to TABAH! are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project versions with [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — 2026-11-28
+
+Repository & release-engineering release. The extension's tracking behaviour, schema and UI are unchanged from 1.0.0. 🛠️
+
+### Added
+- **Live demo**: the preview-mode dashboard is published to GitHub Pages on every push — explore the full dashboard without installing anything, via a responsive landing page.
+- **CI with coverage**: GitHub Actions runs typecheck · lint · the full test suite with v8 coverage scoped to `src/` · build · dist verification on every push and PR (`npm run test:coverage` locally).
+- **Automated releases**: pushing an annotated `vX.Y.Z` tag triggers the Release workflow — full quality gate, build, verify, ZIP packaging and a GitHub Release with notes extracted from this CHANGELOG. This release is the first one produced by that pipeline.
+- **Community tooling**: Code of Conduct (Contributor Covenant 2.1), structured bug/feature issue templates, pull-request template, security policy with private vulnerability reporting enabled, CODEOWNERS, and Dependabot (npm weekly with grouped minor/patch updates, GitHub Actions monthly).
+- **Branding & docs**: original pixel-art SVG banner, live-demo links, and a per-module test-coverage table in the README.
+
+### Security
+- `.env` (a development `DATABASE_URL`) is no longer tracked: it was removed from the entire git history and added to `.gitignore`. If you cloned early history, rotate any exposed credentials regardless.
+
+[1.1.0]: tagged as `v1.1.0` in this repository
+
 ## [1.0.0] — 2026-11-27
 
 First stable release. 🎉

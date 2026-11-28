@@ -44,7 +44,7 @@ jobs:
         run: cp docs/demo-landing.html dist/index.html
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

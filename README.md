@@ -1,5 +1,12 @@
 # TABAH! 🔥
 
+[![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
+[![Tests](https://img.shields.io/badge/tests-137%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
+[![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)](#privacy)
+
 **Your browser knows what you did today.**
 
 TABAH! is a humorous, privacy-first internet usage tracker for Chrome. It measures how much time you actually spend on the websites you visit — and then roasts you about it with real numbers, a tiny pixel-art mascot, XP, levels, achievements and daily challenges.
@@ -165,6 +172,8 @@ No `host_permissions`, no content scripts, no remote code.
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and roasts-that-hit-too-hard can be filed as issues; PRs are welcome.
+
+Found a security issue? Please report it privately via the repository's **Security → Report a vulnerability** — see [SECURITY.md](SECURITY.md).
 
 ## License
 

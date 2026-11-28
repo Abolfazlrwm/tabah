@@ -15,7 +15,7 @@ set -u
 GH_BIN="/home/z/my-project/tools/bin/gh"
 STATUS="/home/z/my-project/scripts/.gh-auth-status"
 CLIENT_ID="178c6fc778ccc68e1d6a"   # GitHub CLI's public OAuth client_id
-SCOPE="repo,read:org"               # gh's documented minimum (repo = push/release, read:org = gh validation)
+SCOPE="repo,read:org,workflow"      # repo = push/release, read:org = gh validation, workflow = pushing .github/workflows
 
 rm -f "$STATUS"
 

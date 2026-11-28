@@ -1,11 +1,15 @@
 # TABAH! 🔥
 
+![TABAH! — your browser knows what you did today](docs/banner.svg)
+
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
 [![Tests](https://img.shields.io/badge/tests-137%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)](#privacy)
+
+🖥️ **[Live demo — preview mode](https://abolfazlrwm.github.io/tabah/)** · [⬇️ Latest release](https://github.com/Abolfazlrwm/tabah/releases/latest)
 
 **Your browser knows what you did today.**
 
@@ -64,6 +68,24 @@ TABAH! is a humorous, privacy-first internet usage tracker for Chrome. It measur
 | Build | Vite (pages + separate self-contained service-worker build) |
 | Testing | Vitest + React Testing Library (jsdom) |
 | Quality | ESLint 9 (flat config), Prettier, `tsc -b` strict |
+
+### Test coverage
+
+137 tests run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` — the numbers that matter:
+
+| Module | Lines |
+| --- | --- |
+| `src/background/tracker.ts` — the tracking engine | **100%** |
+| `src/core/time.ts` · `src/core/aggregations.ts` · `src/core/types.ts` | **100%** |
+| `src/core/roast/` — the roast engine | 99.2% |
+| `src/core/gamification/` — XP, achievements, challenges | 95.1% |
+| `src/core/storage.ts` — versioned storage & migrations | 91.9% |
+| `src/core/transfer.ts` — export/import validation | 91.5% |
+| `src/core/mascot/` | 89.4% |
+| `src/core/urls.ts` — the privacy choke point | 83.0% |
+| All `src/` (incl. large UI components jsdom covers only partially) | 48.5% lines · 84.9% branches |
+
+The MV3 service-worker shell (`src/background/index.ts`) is pure chrome event wiring — it is exercised through integration with a real browser, not unit tests.
 
 ---
 

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TABAH! — Live preview demo</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: ui-monospace, 'Cascadia Mono', 'Courier New', monospace;
+    background: radial-gradient(1200px 600px at 50% -10%, #1e293b 0%, #0f172a 55%, #0b1120 100%);
+    color: #e2e8f0; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: clamp(1rem, 4vw, 3rem); text-align: center; gap: clamp(1.2rem, 3vw, 2rem);
+  }
+  .flame { font-size: clamp(2.2rem, 8vw, 3.6rem); }
+  h1 {
+    font-size: clamp(2.6rem, 12vw, 5.5rem); letter-spacing: .04em;
+    background: linear-gradient(92deg, #fb923c 10%, #f97316 45%, #ef4444 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tagline { color: #94a3b8; font-size: clamp(.85rem, 2.6vw, 1.05rem); max-width: 40ch; }
+  .card {
+    background: rgba(30, 41, 59, .55); border: 1px solid #334155; border-radius: 14px;
+    padding: clamp(1rem, 3vw, 1.6rem); max-width: 620px; width: 100%;
+    font-size: clamp(.8rem, 2.4vw, .95rem); line-height: 1.7; text-align: left;
+  }
+  .card b { color: #fb923c; }
+  .actions { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; }
+  .btn {
+    display: inline-block; text-decoration: none; font-weight: 700;
+    padding: .85em 1.6em; border-radius: 10px; font-size: clamp(.85rem, 2.5vw, 1rem);
+    border: 1px solid transparent;
+  }
+  .btn-primary { background: linear-gradient(92deg, #f97316, #ef4444); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-ghost { border-color: #475569; color: #e2e8f0; }
+  .btn-ghost:hover { border-color: #94a3b8; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; font-size: .75rem; }
+  .badge { background: rgba(249, 115, 22, .12); color: #fb923c; border: 1px solid rgba(249,115,22,.35);
+           padding: .35em .9em; border-radius: 999px; }
+  .badge.green { background: rgba(45, 212, 191, .1); color: #2dd4bf; border-color: rgba(45,212,191,.3); }
+  footer { color: #64748b; font-size: .78rem; max-width: 60ch; line-height: 1.6; }
+  footer a { color: #94a3b8; }
+</style>
+</head>
+<body>
+  <div class="flame">🔥</div>
+  <h1>TABAH!</h1>
+  <p class="tagline">Your browser knows what you did today.</p>
+
+  <div class="badge-row">
+    <span class="badge">Live demo · preview mode</span>
+    <span class="badge">100% local</span>
+    <span class="badge green">Manifest V3</span>
+    <span class="badge green">137 tests</span>
+  </div>
+
+  <div class="card">
+    <b>Heads-up:</b> this is the built-in <b>preview mode</b> — the dashboard runs with
+    deterministic sample data so you can explore every screen without installing anything.
+    The real extension never generates fake usage: it only ever shows your own,
+    locally tracked time. No server, no account, no analytics.
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="./src/dashboard/index.html">🖥️ Open the dashboard demo</a>
+    <a class="btn btn-ghost" href="https://github.com/Abolfazlrwm/tabah/releases/latest">⬇️ Install v1.0.0</a>
+    <a class="btn btn-ghost" href="https://github.com/Abolfazlrwm/tabah">⭐ Source</a>
+  </div>
+
+  <footer>
+    Install it for real: download the release ZIP, open <code>chrome://extensions</code>,
+    enable Developer mode, <i>Load unpacked</i>. —
+    <a href="https://github.com/Abolfazlrwm/tabah#privacy">What data is stored?</a>
+  </footer>
+</body>
+</html>

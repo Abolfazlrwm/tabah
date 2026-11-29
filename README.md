@@ -2,6 +2,8 @@
 
 ![TABAH! — your browser knows what you did today](docs/banner.svg)
 
+**English** | [فارسی](README.fa.md)
+
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
 [![Tests](https://img.shields.io/badge/tests-137%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
@@ -100,7 +102,7 @@ The MV3 service-worker shell (`src/background/index.ts`) is pure chrome event wi
 5. Click **Load unpacked** and select the `dist/` directory.
 6. Pin TABAH! to the toolbar and browse like you normally do. The dashboard opens on first install; afterwards use the popup → *Open full dashboard*.
 
-**Install from the release ZIP:** download `tabah-v1.0.0.zip` from the release, unzip it, and load the unzipped folder via *Load unpacked* (the ZIP's root contains `manifest.json`).
+**Install from the release ZIP (no build step):** download the latest `tabah-v*.zip` from the [releases page](https://github.com/Abolfazlrwm/tabah/releases/latest), unzip it, and load the unzipped folder via *Load unpacked* (the ZIP's root contains `manifest.json`). Not sure yet? Try the [live demo](https://abolfazlrwm.github.io/tabah/) first — no install needed.
 
 ---
 
@@ -183,6 +185,34 @@ No `host_permissions`, no content scripts, no remote code.
 
 ---
 
+## FAQ
+
+**Does it slow Chrome down?** No — the service worker sleeps most of the time (MV3 suspension is a feature here), a 30-second alarm is the only wake-up, and the dashboard only loads when you open it.
+
+**Is my data uploaded anywhere?** No. There is no server, no account, no analytics — the extension requests no network permissions at all. Export/import is a local JSON file you choose where to keep.
+
+**Can I trust the numbers after my laptop slept?** Yes — credit cannot extend past the last event + 90s, a single segment is capped at 120s, and every flush is idempotent. That honesty guarantee is exactly what the 100%-covered tracker tests pin down.
+
+**Why "active tab only"?** Counting background tabs would inflate your stats with time you were not actually spending. When the window loses focus (or you go idle / lock the machine), tracking pauses.
+
+**Does it track incognito?** Chrome does not run extensions in incognito unless you explicitly allow it — TABAH! does not ask.
+
+**How do I delete everything?** Settings → *Reset all usage data* (with confirmation), or remove the extension — the data dies with it.
+
+---
+
+## Ecosystem
+
+| | |
+| --- | --- |
+| 🖥️ Live demo | [abolfazlrwm.github.io/tabah](https://abolfazlrwm.github.io/tabah/) — the full dashboard in preview mode, no install |
+| 🌐 Landing page | [`landing/`](landing/) — a zero-build marketing page, deployable to Vercel/Netlify in two clicks ([deploy guide](landing/README.md)) |
+| ⬇️ Releases | [latest ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — install without building |
+| 🔒 Security | [private vulnerability reporting](https://github.com/Abolfazlrwm/tabah/security) — see [SECURITY.md](SECURITY.md) |
+| 📖 فارسی | [README.fa.md](README.fa.md) — same document in Persian |
+
+---
+
 ## Roadmap
 
 - [ ] Full internationalization (all UI strings are already centralized in one module)
@@ -200,3 +230,7 @@ Found a security issue? Please report it privately via the repository's **Securi
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Abolfazlrwm/tabah&type=Date)](https://www.star-history.com/#Abolfazlrwm/tabah&Date)

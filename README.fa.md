@@ -206,11 +206,11 @@ service worker در MV3 رویداد-محور است و هر لحظه ممکن �
 
 | | |
 | --- | --- |
-| 🖥️ دموی زنده | [abolfazlrwm.github.io/tabah](https://abolfazlrwm.github.io/tabah/) — کل داشبورد در حالت پیش‌نمایش، بدون نصب |
-| 🌐 لندینگ‌پیج | [`landing/`](landing/) — صفحه‌ی معرفی بدون نیاز به بیلد، با دو کلیک روی Vercel/Netlify قابل انتشار ([راهنما](landing/README.md)) |
-| ⬇️ انتشارها | [آخرین ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — نصب بدون بیلد |
-| 🔒 امنیت | [گزارش‌دهی خصوصی آسیب‌پذیری](https://github.com/Abolfazlrwm/tabah/security) — ببینید [SECURITY.md](SECURITY.md) |
-| 📖 English | [README.md](README.md) — همین سند به انگلیسی |
+| دموی زنده | [abolfazlrwm.github.io/tabah](https://abolfazlrwm.github.io/tabah/) — کل داشبورد در حالت پیش‌نمایش، بدون نصب |
+| لندینگ‌پیج | [`landing/`](landing/) — صفحه‌ی معرفی بدون نیاز به بیلد، با دو کلیک روی Vercel/Netlify قابل انتشار ([راهنما](landing/README.md)) |
+| انتشارها | [آخرین ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — نصب بدون بیلد |
+| امنیت | [گزارش‌دهی خصوصی آسیب‌پذیری](https://github.com/Abolfazlrwm/tabah/security) — ببینید [SECURITY.md](SECURITY.md) |
+| English | [README.md](README.md) — همین سند به انگلیسی |
 
 ---
 

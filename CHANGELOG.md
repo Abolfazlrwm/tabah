@@ -2,6 +2,22 @@
 
 All notable changes to TABAH! are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project versions with [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-11-29
+
+Visibility & ecosystem release. Tracking behaviour, storage schema and UI are unchanged. 🌍
+
+### Added
+- **Marketing landing page** (`landing/`): zero-build, single-file, responsive HTML/CSS with a token-free Vercel deploy guide — connect the repo once in the Vercel dashboard and every push redeploys it.
+- **Persian README** (`README.fa.md`): the full documentation in Persian, with bilingual language navigation in both READMEs.
+- **Social preview card** (`docs/social-preview.png`): a 1280×640 share image generated from the pixel-art banner — upload once in Settings → Social preview.
+- **README upgrades**: FAQ, an ecosystem table (demo, landing, releases, security) and a star-history chart.
+- **Security policy**: explicit in-scope/out-of-scope areas, supported-versions table and response-time targets.
+
+### Fixed
+- README no longer pins the old v1.0.0 ZIP name — ZIP install instructions always point to the latest release.
+
+[1.2.0]: tagged as `v1.2.0` in this repository
+
 ## [1.1.0] — 2026-11-28
 
 Repository & release-engineering release. The extension's tracking behaviour, schema and UI are unchanged from 1.0.0. 🛠️

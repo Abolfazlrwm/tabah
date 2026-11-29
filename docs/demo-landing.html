@@ -3,48 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1120">
 <title>TABAH! — demo</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; }
   body {
-    font-family: ui-monospace, 'Cascadia Mono', 'Courier New', monospace;
-    background: #0b1120; color: #cbd5e1; min-height: 100vh;
+    font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', 'Courier New', monospace;
+    background:
+      repeating-linear-gradient(0deg,  transparent 0 43px, rgba(148,163,184,.04) 43px 44px),
+      repeating-linear-gradient(90deg, transparent 0 43px, rgba(148,163,184,.04) 43px 44px),
+      #0b1120;
+    color: #cbd5e1; min-height: 100vh;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: clamp(1rem, 4vw, 3rem); gap: 1.3rem; text-align: center;
+    padding: clamp(1.5rem, 5vw, 3.5rem); gap: 1.4rem; text-align: center;
   }
-  h1 { font-size: clamp(2.4rem, 11vw, 5rem); color: #f97316; letter-spacing: .04em; }
-  .tagline { color: #94a3b8; font-size: clamp(.85rem, 2.6vw, 1rem); }
-  .note {
-    max-width: 58ch; font-size: clamp(.8rem, 2.4vw, .92rem); line-height: 1.75;
-    border-left: 2px solid #f97316; padding: .3rem 0 .3rem 1.1rem; text-align: left;
+  ::selection { background: rgba(249, 115, 22, .35); }
+
+  .overline {
+    color: #64748b; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase;
   }
-  .note b { color: #e2e8f0; font-weight: 600; }
-  .actions { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; margin-top: .5rem; }
+  h1 {
+    font-size: clamp(2.8rem, 12vw, 5.5rem); letter-spacing: .04em; line-height: 1;
+    color: #f97316; font-weight: 800;
+  }
+  h1 .mark { color: #ef4444; }
+  .tagline { color: #f1f5f9; font-weight: 700; font-size: clamp(.95rem, 3vw, 1.15rem); }
+  .sub { color: #94a3b8; max-width: 56ch; font-size: clamp(.8rem, 2.5vw, .92rem); line-height: 1.75; }
+  .sub b { color: #e2e8f0; font-weight: 600; }
+
+  .console {
+    width: 100%; max-width: 560px; text-align: left;
+    background: #0f172a; border: 1px solid #1e293b; border-radius: 10px;
+    overflow: hidden; box-shadow: 0 12px 32px rgba(2, 6, 23, .55);
+  }
+  .console-bar {
+    display: flex; align-items: center; gap: .45rem;
+    padding: .55rem .9rem; border-bottom: 1px solid #1e293b; background: #0d1424;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #334155; }
+  .console-title { color: #64748b; font-size: .72rem; margin-left: .4rem; }
+  .console-body { padding: 1rem 1.2rem 1.1rem; font-size: clamp(.78rem, 2.4vw, .88rem); line-height: 1.8; }
+  .prompt { color: #f97316; font-weight: 800; margin-right: .35rem; }
+  .console-body b { color: #e2e8f0; font-weight: 600; }
+  .roast { color: #f1f5f9; margin: .25rem 0 .5rem 1.35rem; }
+  .console-note { color: #64748b; font-size: .72rem; margin-left: 1.35rem; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; margin-top: .4rem; }
   .btn {
     display: inline-block; text-decoration: none; font-weight: 700;
     padding: .8em 1.5em; border-radius: 8px; font-size: clamp(.85rem, 2.5vw, .95rem);
+    transition: transform .15s ease, background .15s ease, border-color .15s ease, color .15s ease;
   }
+  .btn:active { transform: translateY(0); }
   .btn-primary { background: #f97316; color: #0b1120; }
-  .btn-primary:hover { background: #fb923c; }
+  .btn-primary:hover { background: #fb923c; transform: translateY(-1px); }
   .btn-ghost { border: 1px solid #334155; color: #cbd5e1; }
-  .btn-ghost:hover { border-color: #64748b; }
-  .meta { color: #64748b; font-size: .75rem; }
-  footer { color: #64748b; font-size: .78rem; max-width: 60ch; line-height: 1.7; }
-  footer a { color: #94a3b8; }
+  .btn-ghost:hover { border-color: #64748b; color: #f1f5f9; transform: translateY(-1px); }
+
+  .meta { color: #64748b; font-size: .74rem; letter-spacing: .04em; }
+  footer { color: #64748b; font-size: .78rem; max-width: 60ch; line-height: 1.75; }
+  footer a { color: #94a3b8; text-decoration: none; border-bottom: 1px solid #334155; }
+  footer a:hover { color: #f97316; border-color: #f97316; }
   code { background: #1e293b; border-radius: 5px; padding: .08em .4em; }
 </style>
 </head>
 <body>
-  <h1>TABAH!</h1>
+  <p class="overline">Chrome extension · live demo</p>
+  <h1>TABAH<span class="mark">!</span></h1>
   <p class="tagline">Your browser knows what you did today.</p>
 
-  <p class="note">
-    This is the demo — the dashboard running on <b>sample data</b>, so you can click
-    around before installing anything. The real extension is less fun and more useful:
-    it counts the time you actually spend on each site and keeps it in your browser.
-    Nothing is uploaded anywhere.
+  <p class="sub">
+    This is the dashboard running on <b>sample data</b> — click around before installing
+    anything. The real extension is less fun and more useful: it counts the time you
+    actually spend on each site and keeps it in your browser. Nothing is uploaded anywhere.
   </p>
+
+  <div class="console">
+    <div class="console-bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="console-title">tabah — roast of the day</span>
+    </div>
+    <div class="console-body">
+      <p><span class="prompt">&gt;</span><b>reddit.com</b> — 2h 41m today, across 31 visits.</p>
+      <p class="roast">&ldquo;Reddit isn't a site you visit anymore. It's where you live.&rdquo;</p>
+      <p class="console-note">sample data — the installed extension roasts your real numbers</p>
+    </div>
+  </div>
 
   <div class="actions">
     <a class="btn btn-primary" href="./src/dashboard/index.html">Open the dashboard</a>

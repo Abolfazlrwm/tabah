@@ -1,4 +1,4 @@
-# TABAH! 🔥
+# TABAH!
 
 ![TABAH! — your browser knows what you did today](docs/banner.svg)
 
@@ -11,13 +11,13 @@
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)](#privacy)
 
-🖥️ **[Live demo — preview mode](https://abolfazlrwm.github.io/tabah/)** · [⬇️ Latest release](https://github.com/Abolfazlrwm/tabah/releases/latest)
+**[Live demo](https://abolfazlrwm.github.io/tabah/)** · [Latest release](https://github.com/Abolfazlrwm/tabah/releases/latest)
 
 **Your browser knows what you did today.**
 
 TABAH! is a humorous, privacy-first internet usage tracker for Chrome. It measures how much time you actually spend on the websites you visit — and then roasts you about it with real numbers, a tiny pixel-art mascot, XP, levels, achievements and daily challenges.
 
-70% premium analytics dashboard, 30% playful gaming experience, 100% local.
+A full analytics dashboard with a game layer on top. Everything stays on your machine.
 
 | Popup | Dashboard |
 | --- | --- |
@@ -40,7 +40,7 @@ TABAH! is a humorous, privacy-first internet usage tracker for Chrome. It measur
 - Midnight rollover is handled properly: time is booked to the day it belongs to.
 - Visit counting, first/last visit timestamps, daily history, weekly & monthly aggregates.
 
-### The Roast Me™ engine
+### Roasts, from your real numbers
 - Daily, weekly and per-site roasts generated **from your real stored data only** — if a number appears in a joke, it came from your stats.
 - Three intensity levels: Gentle, Savage and Nuclear.
 - Achievement celebrations, rotating one-liners, and a mascot that reacts to your day.

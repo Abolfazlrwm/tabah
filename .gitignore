@@ -26,3 +26,7 @@ download/
 
 # local GitHub CLI tooling (not part of the extension)
 tools/
+
+# device-flow runtime state (never publish)
+scripts/.gh-auth-status
+scripts/.gh-device-code

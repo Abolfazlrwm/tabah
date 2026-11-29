@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | ✅ |
+| latest tagged release (v1.2.x and later) | ✅ |
+| older tagged releases | ❌ — please update |
 
 ## Reporting a vulnerability
 

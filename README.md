@@ -205,11 +205,11 @@ No `host_permissions`, no content scripts, no remote code.
 
 | | |
 | --- | --- |
-| 🖥️ Live demo | [abolfazlrwm.github.io/tabah](https://abolfazlrwm.github.io/tabah/) — the full dashboard in preview mode, no install |
-| 🌐 Landing page | [`landing/`](landing/) — a zero-build marketing page, deployable to Vercel/Netlify in two clicks ([deploy guide](landing/README.md)) |
-| ⬇️ Releases | [latest ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — install without building |
-| 🔒 Security | [private vulnerability reporting](https://github.com/Abolfazlrwm/tabah/security) — see [SECURITY.md](SECURITY.md) |
-| 📖 فارسی | [README.fa.md](README.fa.md) — same document in Persian |
+| Live demo | [abolfazlrwm.github.io/tabah](https://abolfazlrwm.github.io/tabah/) — the full dashboard in preview mode, no install |
+| Landing page | [`landing/`](landing/) — a zero-build marketing page, deployable to Vercel/Netlify in two clicks ([deploy guide](landing/README.md)) |
+| Releases | [latest ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — install without building |
+| Security | [private vulnerability reporting](https://github.com/Abolfazlrwm/tabah/security) — see [SECURITY.md](SECURITY.md) |
+| فارسی | [README.fa.md](README.fa.md) — same document in Persian |
 
 ---
 

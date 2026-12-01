@@ -106,6 +106,9 @@
   .foot-links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: .7rem; }
   footer a { color: #94a3b8; text-decoration: none; transition: color .15s ease; }
   footer a:hover { color: #f97316; }
+  .faq { margin-top: 1.2rem; }
+  .faq dt { color: #e2e8f0; font-weight: 600; font-size: .92rem; margin-top: 1.1rem; }
+  .faq dd { color: #94a3b8; font-size: .85rem; line-height: 1.6; margin: .25rem 0 0 0; }
 
   @media (max-width: 640px) {
     .pair { grid-template-columns: 1fr; }
@@ -233,10 +236,31 @@
   </div>
 </section>
 
+<section class="wrap" id="faq">
+  <h2>FAQ</h2>
+  <p class="h2-sub">Short answers to the questions that actually come up.</p>
+  <dl class="faq">
+    <dt>Does it slow Chrome down?</dt>
+    <dd>No — the service worker sleeps most of the time (MV3 suspension is a feature here), a 30-second alarm is the only wake-up, and the dashboard only loads when you open it.</dd>
+    <dt>Is my data uploaded anywhere?</dt>
+    <dd>No. There is no server, no account, no analytics — the extension requests no network permissions at all. Export/import is a local JSON file you choose where to keep.</dd>
+    <dt>Can I trust the numbers after my laptop slept?</dt>
+    <dd>Yes — credit cannot extend past the last event + 90 s, a single segment is capped at 120 s, and every flush is idempotent. That honesty guarantee is exactly what the fully-covered tracker tests pin down.</dd>
+    <dt>Why “active tab only”?</dt>
+    <dd>Counting background tabs would inflate your stats with time you were not actually spending. When the window loses focus — or you go idle or lock the machine — tracking pauses.</dd>
+    <dt>Does it track incognito?</dt>
+    <dd>Chrome does not run extensions in incognito unless you explicitly allow it. TABAH! does not ask.</dd>
+    <dt>How do I delete everything?</dt>
+    <dd>Settings → <b>Reset all usage data</b> (with confirmation), or remove the extension — the data dies with it.</dd>
+  </dl>
+</section>
+
 <footer>
   <div class="foot-links">
     <a href="https://github.com/Abolfazlrwm/tabah">Source</a>
     <a href="https://github.com/Abolfazlrwm/tabah/releases">Releases</a>
+    <a href="https://github.com/Abolfazlrwm/tabah/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+    <a href="https://github.com/Abolfazlrwm/tabah/blob/main/docs/DEVELOPMENT.md">Development</a>
     <a href="https://github.com/Abolfazlrwm/tabah/blob/main/CONTRIBUTING.md">Contributing</a>
     <a href="https://github.com/Abolfazlrwm/tabah/blob/main/SECURITY.md">Security</a>
   </div>

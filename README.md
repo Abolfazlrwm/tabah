@@ -209,6 +209,7 @@ No `host_permissions`, no content scripts, no remote code.
 | Landing page | [`landing/`](landing/) — a zero-build marketing page, deployable to Vercel/Netlify in two clicks ([deploy guide](landing/README.md)) |
 | Releases | [latest ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — install without building |
 | Security | [private vulnerability reporting](https://github.com/Abolfazlrwm/tabah/security) — see [SECURITY.md](SECURITY.md) |
+| Docs | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) — deep-dive and contributor guide |
 | فارسی | [README.fa.md](README.fa.md) — same document in Persian |
 
 ---

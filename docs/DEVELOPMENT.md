@@ -1,0 +1,105 @@
+# TABAH! — Development Guide
+
+Everything you need to build, test, debug and release the extension locally. For architecture see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## Prerequisites
+
+- **Node.js 18+** (built and tested with Node 20/24)
+- npm (the project uses `package-lock.json`; there is no yarn/pnpm/bun lockfile)
+- Chrome / Edge / Brave for manual testing (Manifest V3, Chrome 110+)
+
+## Getting started
+
+```bash
+git clone https://github.com/Abolfazlrwm/tabah.git
+cd tabah
+npm ci            # exact, lockfile-driven install
+npm run build     # → dist/ (production build)
+```
+
+Then load it:
+
+1. Open `chrome://extensions`
+2. Enable **Developer mode**
+3. **Load unpacked** → select `dist/`
+4. The dashboard opens on first install; afterwards use the popup → *Open full dashboard*
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Rebuild `dist/` on every source change (reload the extension after each rebuild) |
+| `npm run build` | `tsc -b` + production build (extension pages + single-file service worker) |
+| `npm run typecheck` | Strict TypeScript, no emit (`tsc -b --force`) |
+| `npm run lint` | ESLint (flat config) |
+| `npm run format` | Prettier over `src/**` and top-level JSON/MD |
+| `npm run format:check` | Prettier check only |
+| `npm test` | Full vitest suite once (137 tests) |
+| `npm run test:watch` | Vitest watch mode |
+| `npm run test:coverage` | Coverage run (v8 provider, scoped to `src/`) |
+| `npm run verify` | Validate `dist/`: manifest ↔ assets ↔ self-contained service worker |
+| `npm run zip` | Package `dist/` into `release/tabah-v<version>.zip` |
+
+## Preview without a browser session
+
+The dashboard and popup run outside the extension context in a clearly-labelled **preview mode** with deterministic sample data:
+
+```bash
+npm run build
+cd dist && python3 -m http.server 4173
+# open http://localhost:4173/src/dashboard/index.html
+```
+
+This is how the live demo (GitHub Pages) and the screenshots are produced. The extension itself never generates fake usage data — the fixture lives only in the preview path.
+
+## Testing
+
+- Suite: vitest + jsdom + Testing Library; 137 tests in 9 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
+- The tracking engine and all of `src/core` are deliberately free of `chrome.*` calls — test them as pure modules (see `tests/tracker.test.ts` for the pattern: inject `now`, drive transitions, assert on the store).
+- UI tests render real components against the demo fixture.
+- Coverage report is scoped to `src/` (the vendored/public asset globs are excluded in `vitest` config).
+
+When you fix a bug: add a failing test first, then fix. When you add a feature: cover the pure logic in `core/` and the UI interaction separately.
+
+## Conventions
+
+- **TypeScript strict** — no `any` leaks; types for the persisted schema live in `src/core/types.ts`.
+- **ESLint flat config** (`eslint.config.js`) + **Prettier** (`.prettierrc.json`).
+- **Commits** follow the Conventional Commits style used throughout the history (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `ci:`).
+- One logical change per commit; the repo history is release-notes material.
+- **Privacy rule**: no full URLs, no page content, no network calls — anywhere. The hostname extraction/exclusion module (`src/core/urls.ts`) is the single choke point.
+
+## Debugging the service worker
+
+- Inspect: `chrome://extensions` → TABAH! → *service worker* link (opens a DevTools console for the SW).
+- MV3 suspends the worker aggressively — logs vanish on suspension. Use the heartbeat alarm logs (every 30 s) or `flush` via the popup.
+- Storage: DevTools console on any extension page → `chrome.storage.local.get(null, console.table)`.
+- Simulating suspension: close DevTools, wait ~30 s (worker idles out), then interact — recovery from persisted state is the code path to watch (`handleBrowserStartup`, `setActive`).
+
+## Releasing
+
+The release pipeline is automated; you only touch the repo:
+
+1. Update `CHANGELOG.md` (Keep-a-Changelog format; release notes are extracted from it).
+2. Bump the version in **both** `package.json` and `public/manifest.json`.
+3. Commit (`chore(release): prepare vX.Y.Z`).
+4. Push an **annotated tag**: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
+5. `release.yml` runs the full quality gate (typecheck · lint · tests · build · verify), builds the ZIP and publishes the GitHub Release with the CHANGELOG section for that version. Do not edit releases by hand.
+
+## CI
+
+On every push and PR, `ci.yml` runs: typecheck (strict) → lint → `test:coverage` → build → verify. A red main is a bug; keep it green. Dependabot updates npm dependencies weekly (grouped minor/patch) and GitHub Actions monthly.
+
+## Where to look first
+
+| Task | Start here |
+| --- | --- |
+| Time-accounting behaviour | `src/background/tracker.ts` (+ its test file) |
+| Privacy/exclusions | `src/core/urls.ts` |
+| Persisted schema | `src/core/types.ts` |
+| Roast engine | `src/core/roast/engine.ts` |
+| XP/achievements | `src/core/gamification/` |
+| Dashboard UI | `src/dashboard/tabs/` |
+| Design-system components | `src/components/ui.tsx` |

@@ -210,6 +210,7 @@ service worker در MV3 رویداد-محور است و هر لحظه ممکن �
 | لندینگ‌پیج | [`landing/`](landing/) — صفحه‌ی معرفی بدون نیاز به بیلد، با دو کلیک روی Vercel/Netlify قابل انتشار ([راهنما](landing/README.md)) |
 | انتشارها | [آخرین ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — نصب بدون بیلد |
 | امنیت | [گزارش‌دهی خصوصی آسیب‌پذیری](https://github.com/Abolfazlrwm/tabah/security) — ببینید [SECURITY.md](SECURITY.md) |
+| مستندات | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) — معماری عمیق و راهنمای مشارکت (انگلیسی) |
 | English | [README.md](README.md) — همین سند به انگلیسی |
 
 ---

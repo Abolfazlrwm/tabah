@@ -7,11 +7,13 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 ### Added
 - **Architecture deep-dive** (`docs/ARCHITECTURE.md`): the accrual-segment model with its three correctness guarantees, the service-worker event map, the storage schema, the gamification pipeline and the test map — written from the implementation, with Mermaid diagrams.
 - **Contributor guide** (`docs/DEVELOPMENT.md`): setup, full script reference, preview mode, testing patterns, MV3 debugging tips and the release process.
-- Documentation row in the ecosystem tables of both READMEs.
+- Documentation row in the ecosystem tables of both READMEs; footer links to the developer docs and a real FAQ section on the landing page.
 
 ### Changed
 - **Repository hygiene**: session tooling that an automated snapshot had swept into git (vendored pptx-converter copies, one-off deck/auth helpers) is no longer tracked — the repo now ships only product code and asset sources. ESLint ignores are scoped accordingly, so a local `npm run lint` matches CI exactly.
-- The extension's tracking behaviour, storage schema and UI are unchanged.
+
+### Fixed
+- **Accessibility**: keyboard focus is now visible on every interactive element via a global on-brand `:focus-visible` indicator, and the popup's roast region is announced to screen readers (`aria-live="polite"`). Tracking behaviour and the storage schema are unchanged.
 
 ## [1.2.0] — 2026-11-29
 

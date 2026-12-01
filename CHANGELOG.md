@@ -2,6 +2,17 @@
 
 All notable changes to TABAH! are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project versions with [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Architecture deep-dive** (`docs/ARCHITECTURE.md`): the accrual-segment model with its three correctness guarantees, the service-worker event map, the storage schema, the gamification pipeline and the test map — written from the implementation, with Mermaid diagrams.
+- **Contributor guide** (`docs/DEVELOPMENT.md`): setup, full script reference, preview mode, testing patterns, MV3 debugging tips and the release process.
+- Documentation row in the ecosystem tables of both READMEs.
+
+### Changed
+- **Repository hygiene**: session tooling that an automated snapshot had swept into git (vendored pptx-converter copies, one-off deck/auth helpers) is no longer tracked — the repo now ships only product code and asset sources. ESLint ignores are scoped accordingly, so a local `npm run lint` matches CI exactly.
+- The extension's tracking behaviour, storage schema and UI are unchanged.
+
 ## [1.2.0] — 2026-11-29
 
 Visibility & ecosystem release. Tracking behaviour, storage schema and UI are unchanged. 🌍

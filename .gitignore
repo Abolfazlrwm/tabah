@@ -30,3 +30,9 @@ tools/
 # device-flow runtime state (never publish)
 scripts/.gh-auth-status
 scripts/.gh-device-code
+
+# session tooling (kept locally, not part of the extension)
+scripts/pptx-run/
+scripts/*.cjs
+scripts/*.sh
+scripts/render_slides_check.py

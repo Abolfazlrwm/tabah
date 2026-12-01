@@ -159,7 +159,9 @@ export default function PopupApp() {
               <RefreshCw size={11} /> Another
             </button>
           </div>
-          <p key={roastText} className="animate-fade-in text-micro leading-relaxed">{roastText}</p>
+          <div aria-live="polite">
+            <p key={roastText} className="animate-fade-in text-micro leading-relaxed">{roastText}</p>
+          </div>
         </Card>
       </section>
 

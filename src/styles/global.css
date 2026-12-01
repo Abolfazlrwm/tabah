@@ -16,6 +16,11 @@
   ::selection {
     @apply bg-vibe-600/40;
   }
+  /* Keyboard focus: one on-brand indicator for every interactive element */
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-primary) / 0.75);
+    outline-offset: 2px;
+  }
   /* Scrollbars — slim, themed */
   * {
     scrollbar-width: thin;

@@ -2,7 +2,9 @@
 
 All notable changes to TABAH! are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project versions with [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.0] — 2026-12-02
+
+Accessibility & documentation release. Tracking behaviour and the storage schema are unchanged. ♿
 
 ### Added
 - **Architecture deep-dive** (`docs/ARCHITECTURE.md`): the accrual-segment model with its three correctness guarantees, the service-worker event map, the storage schema, the gamification pipeline and the test map — written from the implementation, with Mermaid diagrams.

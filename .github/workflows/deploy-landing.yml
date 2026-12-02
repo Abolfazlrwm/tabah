@@ -1,0 +1,38 @@
+name: Deploy landing to Vercel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/deploy-landing.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-landing
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Check VERCEL_TOKEN secret
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Secret presence check
+        id: check
+        env:
+          HAS_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+        run: echo "ready=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Production deploy (tabah-landing)
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy landing/ to production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx -y vercel@latest deploy --prod --yes --cwd landing --token "$VERCEL_TOKEN"

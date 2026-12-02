@@ -2,6 +2,11 @@
 
 All notable changes to TABAH! are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project versions with [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `deploy-landing.yml`: optional CI auto-deploy of `landing/` to the Vercel production of `tabah-landing` on every push that touches the folder; it skips itself until configured (`VERCEL_TOKEN` Actions secret, or the native Git integration). `landing/.vercel/project.json` pins the deploy target — project identifiers only, no secrets.
+
 ## [1.3.0] — 2026-12-02
 
 Accessibility & documentation release. Tracking behaviour and the storage schema are unchanged. ♿

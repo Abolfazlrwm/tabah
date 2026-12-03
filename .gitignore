@@ -40,3 +40,6 @@ scripts/render_slides_check.py
 # vercel cli link state at the repo root only (local);
 # landing/.vercel/project.json is committed on purpose — project identifiers, no secrets
 /.vercel/
+
+# social preview generator (local tool)
+scripts/social_preview.py

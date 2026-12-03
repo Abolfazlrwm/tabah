@@ -6,6 +6,8 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ### Added
 - `deploy-landing.yml`: optional CI auto-deploy of `landing/` to the Vercel production of `tabah-landing` on every push that touches the folder; it skips itself until configured (`VERCEL_TOKEN` Actions secret, or the native Git integration). `landing/.vercel/project.json` pins the deploy target — project identifiers only, no secrets.
+- Branded social preview card (`landing/assets/social-preview.png`, 1280×640) and complete Open Graph / Twitter meta tags on the landing page — link sharing now renders a real preview card instead of an unrenderable SVG.
+- `engines` field and `.nvmrc` pinning the toolchain to CI's Node.
 
 ## [1.3.0] — 2026-12-02
 

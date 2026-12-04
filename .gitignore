@@ -43,3 +43,4 @@ scripts/render_slides_check.py
 
 # social preview generator (local tool)
 scripts/social_preview.py
+scripts/store_screens.py

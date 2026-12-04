@@ -210,7 +210,7 @@ service worker در MV3 رویداد-محور است و هر لحظه ممکن �
 | لندینگ‌پیج | [tabah-landing.vercel.app](https://tabah-landing.vercel.app) — زنده روی ورسل؛ صفحه‌ی بدون بیلد در [`landing/`](landing/) ([راهنما](landing/README.md)) |
 | انتشارها | [آخرین ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — نصب بدون بیلد |
 | امنیت | [گزارش‌دهی خصوصی آسیب‌پذیری](https://github.com/Abolfazlrwm/tabah/security) — ببینید [SECURITY.md](SECURITY.md) |
-| مستندات | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) — معماری عمیق و راهنمای مشارکت (انگلیسی) |
+| مستندات | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) · [STORE-LISTING.md](docs/STORE-LISTING.md) — معماری عمیق، راهنمای مشارکت و لیستینگ استور (انگلیسی) |
 | English | [README.md](README.md) — همین سند به انگلیسی |
 
 ---

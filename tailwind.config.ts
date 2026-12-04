@@ -1,9 +1,10 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * TABAH! design tokens.
- * 70% premium SaaS analytics, 30% playful gaming.
- * Color tokens mirror the CSS custom properties in src/styles/tokens.css.
+ * TABAH! design tokens — v2 "warm paper & ink".
+ * Natural, earthy palette: warm charcoal surfaces, clay/amber primary,
+ * coral accent, sage success. Token NAMES are frozen (components depend on
+ * them); only values evolve. Colors mirror src/styles/tokens.css.
  */
 export default {
   content: ['./src/**/*.{ts,tsx,html}'],
@@ -25,46 +26,48 @@ export default {
         success: 'rgb(var(--c-success) / <alpha-value>)',
         warning: 'rgb(var(--c-warning) / <alpha-value>)',
         danger: 'rgb(var(--c-danger) / <alpha-value>)',
-        // Neutrals — deep charcoal & near-black
+        'on-primary': 'rgb(var(--c-on-primary) / <alpha-value>)',
+        'on-accent': 'rgb(var(--c-on-accent) / <alpha-value>)',
+        // Neutrals — warm charcoal with a brown undertone (was blue-cast slate)
         ink: {
-          950: '#08080d',
-          900: '#0d0d15',
-          850: '#12121c',
-          800: '#171724',
-          700: '#1f1f30',
-          600: '#2a2a3f',
-          500: '#3a3a55',
-          400: '#565677',
-          300: '#8b8ba7',
-          200: '#b6b6cc',
-          100: '#e2e2ee',
-          50: '#f4f4fa',
+          950: '#0d0c0a',
+          900: '#141210',
+          850: '#191613',
+          800: '#1e1b17',
+          700: '#292520',
+          600: '#3a352c',
+          500: '#554e42',
+          400: '#7a6e60',
+          300: '#9e9486',
+          200: '#c9c0b2',
+          100: '#e5dfd3',
+          50: '#ede7dd',
         },
-        // Primary — violet / purple accents
+        // Primary — lamp-lit amber / clay
         vibe: {
-          50: '#f5f3ff',
-          100: '#ede9fe',
-          200: '#ddd6fe',
-          300: '#c4b5fd',
-          400: '#a78bfa',
-          500: '#8b5cf6',
-          600: '#7c3aed',
-          700: '#6d28d9',
-          800: '#5b21b6',
-          900: '#4c1d95',
-          950: '#2e1065',
+          50: '#faf3ea',
+          100: '#f3e5d0',
+          200: '#e8cba4',
+          300: '#e2b271',
+          400: '#eab677',
+          500: '#d98c42',
+          600: '#c46d22',
+          700: '#a2571c',
+          800: '#84461a',
+          900: '#6b3a19',
+          950: '#3d2210',
         },
-        // Secondary — hot pink for playful/gaming accents
+        // Secondary — terracotta coral (sunset, not neon pink)
         punch: {
-          400: '#f472b6',
-          500: '#ec4899',
-          600: '#db2777',
+          400: '#e8907a',
+          500: '#df7a56',
+          600: '#c15836',
         },
-        // Feedback
-        mint: { 400: '#34d399', 500: '#10b981', 600: '#059669' },
-        amber: { 400: '#fbbf24', 500: '#f59e0b' },
-        cherry: { 400: '#fb7185', 500: '#f43f5e' },
-        sky: { 400: '#38bdf8', 500: '#0ea5e9' },
+        // Feedback — sage, honey, brick
+        mint: { 400: '#a7c48f', 500: '#8fb573', 600: '#6e9455' },
+        amber: { 400: '#e8c466', 500: '#dfb64f' },
+        cherry: { 400: '#dd7a6d', 500: '#c9564a' },
+        sky: { 400: '#8ab0cc', 500: '#6a8ea8' },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
@@ -87,15 +90,16 @@ export default {
         pill: '9999px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.35)',
-        elevated: '0 2px 4px rgba(0,0,0,0.45), 0 12px 32px rgba(0,0,0,0.45)',
-        glow: '0 0 24px rgba(124,58,237,0.35)',
-        'glow-sm': '0 0 12px rgba(124,58,237,0.3)',
+        card: '0 1px 2px rgba(12,8,4,0.4), 0 4px 16px rgba(12,8,4,0.35)',
+        elevated: '0 2px 4px rgba(12,8,4,0.45), 0 12px 32px rgba(12,8,4,0.45)',
+        glow: '0 0 24px rgba(217,140,66,0.28)',
+        'glow-sm': '0 0 12px rgba(217,140,66,0.24)',
+        lift: '0 2px 6px rgba(12,8,4,0.2), 0 10px 24px rgba(12,8,4,0.26)',
       },
       backgroundImage: {
-        'surface-gradient': 'linear-gradient(160deg, rgba(124,58,237,0.08) 0%, rgba(124,58,237,0) 45%)',
-        'vibe-gradient': 'linear-gradient(135deg, #7c3aed 0%, #ec4899 100%)',
-        'hero-gradient': 'linear-gradient(180deg, #12121c 0%, #0d0d15 100%)',
+        'surface-gradient': 'linear-gradient(160deg, rgba(217,140,66,0.07) 0%, rgba(217,140,66,0) 45%)',
+        'vibe-gradient': 'linear-gradient(135deg, #d98c42 0%, #df7a56 100%)',
+        'hero-gradient': 'linear-gradient(180deg, #191613 0%, #141210 100%)',
       },
       transitionDuration: {
         fast: '120ms',

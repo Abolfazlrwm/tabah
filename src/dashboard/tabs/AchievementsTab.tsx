@@ -59,7 +59,7 @@ export function AchievementsTab() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {unlocked.map((a) => (
-              <div key={a.def.id} className="animate-fade-in rounded-card border border-primary/25 bg-primary/5 p-4">
+              <div key={a.def.id} className="animate-fade-in rounded-card border border-primary/25 bg-primary/5 p-4 transition-all duration-fast hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card">
                 <div className="flex items-start justify-between">
                   <span className="text-3xl" role="img" aria-label={a.def.name}>
                     {a.def.icon}
@@ -83,7 +83,7 @@ export function AchievementsTab() {
         <SectionTitle title="Still locked" hint={`${locked.length} badge${locked.length === 1 ? '' : 's'} waiting`} />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {locked.map((a) => (
-            <div key={a.def.id} className="rounded-card border border-line/15 bg-surface-2/40 p-4 opacity-80">
+            <div key={a.def.id} className="rounded-card border border-line/15 bg-surface-2/40 p-4 opacity-80 transition-all duration-fast hover:border-line/30 hover:opacity-100">
               <div className="flex items-start justify-between">
                 <span className="text-3xl grayscale" role="img" aria-label={a.def.name}>
                   {a.def.icon}

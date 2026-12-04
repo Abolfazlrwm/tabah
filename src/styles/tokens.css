@@ -1,31 +1,37 @@
 /**
- * TABAH! — design tokens.
+ * TABAH! — design tokens. v2: "warm paper & ink".
+ * Natural, earthy palette: warm charcoal surfaces, clay/amber primary,
+ * coral accent, sage success, honey warning, brick danger.
  * Semantic colors are RGB triplets so Tailwind can apply alpha modifiers:
  * `rgb(var(--c-surface) / <alpha-value>)`. The `.theme-light` class on <html>
  * flips the whole palette for light mode.
  */
 
 :root {
-  /* semantic surfaces */
-  --c-bg: 13 13 21;          /* ink-900 */
-  --c-bg-deep: 8 8 13;       /* ink-950 */
-  --c-surface: 23 23 36;     /* ink-800 */
-  --c-surface-2: 31 31 48;   /* ink-700 */
-  --c-line: 86 86 119;       /* ink-400 (borders at low alpha) */
-  --c-text: 242 242 250;     /* ink-50 */
-  --c-muted: 139 139 167;    /* ink-300 */
+  /* semantic surfaces — warm charcoal, brown undertone (no blue-cast slate) */
+  --c-bg: 20 18 15;          /* #141210 espresso black */
+  --c-bg-deep: 13 12 10;     /* #0d0c0a */
+  --c-surface: 30 27 23;     /* #1e1b17 roasted surface */
+  --c-surface-2: 41 37 31;   /* #292520 raised tile */
+  --c-line: 122 110 96;      /* warm stone (borders at low alpha) */
+  --c-text: 237 231 221;     /* #ede7dd warm parchment */
+  --c-muted: 158 148 134;    /* #9e9486 warm gray */
 
   /* accents */
-  --c-primary: 124 58 237;       /* vibe-600 */
-  --c-primary-soft: 167 139 250; /* vibe-400 */
-  --c-accent: 236 72 153;        /* punch-500 */
-  --c-success: 16 185 129;
-  --c-warning: 245 158 11;
-  --c-danger: 244 63 94;
+  --c-primary: 217 140 66;       /* #d98c42 lamp-lit amber */
+  --c-primary-soft: 234 182 119; /* #eab677 pale amber */
+  --c-accent: 223 122 86;        /* #df7a56 terracotta coral */
+  --c-success: 143 181 115;      /* #8fb573 sage */
+  --c-warning: 223 182 79;       /* #dfb64f honey */
+  --c-danger: 201 86 74;         /* #c9564a brick */
 
-  /* elevation */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
-  --shadow-elevated: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.45);
+  /* readable text color on top of solid primary/accent fills */
+  --c-on-primary: 32 22 12;
+  --c-on-accent: 32 22 12;
+
+  /* elevation — warm-tinted shadows */
+  --shadow-card: 0 1px 2px rgba(12, 8, 4, 0.4), 0 4px 16px rgba(12, 8, 4, 0.35);
+  --shadow-elevated: 0 2px 4px rgba(12, 8, 4, 0.45), 0 12px 32px rgba(12, 8, 4, 0.45);
 
   /* motion */
   --dur-fast: 120ms;
@@ -41,23 +47,28 @@
 }
 
 .theme-light {
-  --c-bg: 243 243 249;
-  --c-bg-deep: 236 236 244;
-  --c-surface: 255 255 255;
-  --c-surface-2: 247 247 252;
-  --c-line: 178 178 204;
-  --c-text: 15 15 26;
-  --c-muted: 90 90 120;
+  /* cream paper, warm ink */
+  --c-bg: 247 243 235;       /* #f7f3eb cream */
+  --c-bg-deep: 239 234 224;
+  --c-surface: 255 252 246;  /* warm white */
+  --c-surface-2: 248 244 236;
+  --c-line: 178 166 148;
+  --c-text: 43 38 30;        /* #2b261e ink */
+  --c-muted: 122 112 98;
 
-  --c-primary: 109 40 217;
-  --c-primary-soft: 124 58 237;
-  --c-accent: 219 39 119;
-  --c-success: 5 150 105;
-  --c-warning: 217 119 6;
-  --c-danger: 225 29 72;
+  --c-primary: 156 81 21;        /* #9c5115 deep clay */
+  --c-primary-soft: 178 94 26;   /* #b25e1a */
+  --c-accent: 176 74 46;         /* #b04a2e */
+  --c-success: 92 122 62;        /* #5c7a3e olive ink */
+  --c-warning: 158 116 20;       /* #9e7414 */
+  --c-danger: 176 68 56;         /* #b04438 */
 
-  --shadow-card: 0 1px 2px rgba(20, 20, 40, 0.08), 0 4px 16px rgba(20, 20, 40, 0.06);
-  --shadow-elevated: 0 2px 4px rgba(20, 20, 40, 0.1), 0 12px 32px rgba(20, 20, 40, 0.12);
+  /* solid fills are dark clay in light mode → warm white text on top */
+  --c-on-primary: 255 252 246;
+  --c-on-accent: 255 252 246;
+
+  --shadow-card: 0 1px 2px rgba(64, 48, 28, 0.08), 0 4px 16px rgba(64, 48, 28, 0.07);
+  --shadow-elevated: 0 2px 4px rgba(64, 48, 28, 0.1), 0 12px 32px rgba(64, 48, 28, 0.12);
 
   color-scheme: light;
 }

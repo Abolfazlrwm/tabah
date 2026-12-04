@@ -12,7 +12,7 @@ import { achievementRoast } from '../core/roast/engine';
 import { Button } from './ui';
 import { seededRandom } from '../core/time';
 
-const CONFETTI_COLORS = ['#8b5cf6', '#ec4899', '#fbbf24', '#34d399', '#38bdf8', '#c4b5fd'];
+const CONFETTI_COLORS = ['#d98c42', '#df7a56', '#8fb573', '#e8c466', '#6a8ea8', '#eab677'];
 
 export function Celebration({
   achievements,

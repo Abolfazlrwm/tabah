@@ -19,7 +19,7 @@ import { formatClock } from '../core/time';
 import { domainColor, domainDisplayName } from '../core/urls';
 
 function cssVar(name: string): string {
-  if (typeof window === 'undefined') return '#7c3aed';
+  if (typeof window === 'undefined') return '#d98c42';
   return `rgb(${getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(' ').join(',')})`;
 }
 

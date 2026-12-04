@@ -34,7 +34,7 @@ function MiniWeekBars({ days }: { days: { date: string; totalMs: number }[] }) {
         return (
           <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${formatDuration(d.totalMs)}`}>
             <div
-              className="w-full rounded-t-[3px] transition-all duration-slow"
+              className="w-full rounded-t-[3px] transition-all duration-slow opacity-80 hover:opacity-100"
               style={{
                 height: `${h}%`,
                 background: isToday
@@ -93,7 +93,7 @@ export default function PopupApp() {
   const maxMs = top3[0]?.ms ?? 1;
 
   return (
-    <div className="w-[380px] bg-bg pb-3" style={{ maxHeight: 600, overflowY: 'auto' }}>
+    <div className="stagger w-[380px] bg-bg pb-3" style={{ maxHeight: 600, overflowY: 'auto' }}>
       {/* Header */}
       <header className="flex items-center justify-between px-4 pt-4 pb-2">
         <div className="flex items-center gap-2">

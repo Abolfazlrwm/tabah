@@ -106,8 +106,8 @@ export function isExcluded(domain: string | null, excludedSites: string[]): bool
 /** Colour used for letter avatars / charts when a favicon is unavailable. */
 export function domainColor(domain: string): string {
   const palette = [
-    '#7c3aed', '#ec4899', '#0ea5e9', '#10b981', '#f59e0b',
-    '#8b5cf6', '#f43f5e', '#14b8a6', '#eab308', '#6366f1',
+    '#c46d22', '#8fb573', '#4e988c', '#df7a56', '#dfb64f',
+    '#9c6b8e', '#6b8f71', '#c9a26b', '#a84e32', '#6a8ea8',
   ];
   let h = 0;
   for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) >>> 0;

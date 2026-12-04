@@ -14,15 +14,15 @@ const SIZE = 16;
 
 // palette keys used in the maps below
 const PALETTE: Record<string, string> = {
-  o: '#4c1d95', // outline
-  b: '#8b5cf6', // body
-  l: '#a78bfa', // body highlight
-  w: '#f5f3ff', // eye white
-  k: '#1e1b4b', // pupil
-  m: '#4c1d95', // mouth
-  p: '#ec4899', // cheeks
-  s: '#fbbf24', // sparkles
-  z: '#c4b5fd', // sleep z's
+  o: '#5b3a1e', // outline — dark cocoa
+  b: '#d98c42', // body — lamp-lit amber
+  l: '#eab677', // body highlight
+  w: '#faf3ea', // eye white — warm
+  k: '#2b1d0e', // pupil
+  m: '#5b3a1e', // mouth
+  p: '#df7a56', // cheeks — terracotta
+  s: '#e8c466', // sparkles — honey
+  z: '#e2b271', // sleep z's
 };
 
 /** Base body: a round blob with cat ears. Rows 0-15, '.' = transparent. */

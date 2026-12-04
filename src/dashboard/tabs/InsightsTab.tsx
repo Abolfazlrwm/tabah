@@ -123,7 +123,7 @@ export function InsightsTab() {
               const progress =
                 c.unit === 'ms' && c.target > 0 ? Math.min(1, todayTotal / c.target) : 0;
               return (
-                <div key={c.id} className={`rounded-card border p-3.5 ${c.status === 'done' ? 'border-success/40 bg-success/5' : 'border-line/15 bg-surface-2/50'}`}>
+                <div key={c.id} className={`rounded-card border p-3.5 transition-all duration-fast hover:-translate-y-0.5 hover:shadow-card ${c.status === 'done' ? 'border-success/40 bg-success/5' : 'border-line/15 bg-surface-2/50'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-micro font-semibold leading-snug">{c.title}</span>
                     {c.status === 'done' ? (

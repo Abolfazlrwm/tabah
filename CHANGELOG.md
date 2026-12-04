@@ -4,6 +4,12 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.3.3] — 2026-12-04
+
+### Changed
+- **Landing page rebranded to the v2 "warm paper & ink" identity** — the public site now speaks the same visual language as the extension (warm espresso canvas, lamp-amber primary, terracotta accent), plus keyboard focus rings and a 1px top light-catch on cards. The social preview card was regenerated in the new palette.
+- **Dashboard polish**: a 1px inset top highlight on cards (depth without gloss) and dashed horizontal gridlines on the usage charts for a more credible analytics read. Store screenshots and UI captures regenerated from the polished UI.
+
 ## [1.3.2] — 2026-12-04
 
 Visual identity release — no behaviour, storage or permission changes; it just looks like a product someone loved building.

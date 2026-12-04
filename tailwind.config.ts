@@ -90,8 +90,8 @@ export default {
         pill: '9999px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(12,8,4,0.4), 0 4px 16px rgba(12,8,4,0.35)',
-        elevated: '0 2px 4px rgba(12,8,4,0.45), 0 12px 32px rgba(12,8,4,0.45)',
+        card: '0 1px 2px rgba(12,8,4,0.4), 0 4px 16px rgba(12,8,4,0.35), inset 0 1px 0 rgba(255,255,255,0.04)',
+        elevated: '0 2px 4px rgba(12,8,4,0.45), 0 12px 32px rgba(12,8,4,0.45), inset 0 1px 0 rgba(255,255,255,0.05)',
         glow: '0 0 24px rgba(217,140,66,0.28)',
         'glow-sm': '0 0 12px rgba(217,140,66,0.24)',
         lift: '0 2px 6px rgba(12,8,4,0.2), 0 10px 24px rgba(12,8,4,0.26)',

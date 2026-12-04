@@ -6,6 +6,7 @@
 import {
   Bar,
   BarChart,
+  CartesianGrid,
   Cell,
   Pie,
   PieChart,
@@ -61,6 +62,7 @@ export function DailyUsageBarChart({
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={cssVar('--c-line')} strokeOpacity={0.18} strokeDasharray="3 3" />
           <XAxis
             dataKey="name"
             tick={{ fontSize: 11, fill: cssVar('--c-muted') }}
@@ -203,6 +205,7 @@ export function WeekdayAverageChart({ days, height = 200 }: { days: DayAggregate
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={cssVar('--c-line')} strokeOpacity={0.18} strokeDasharray="3 3" />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: cssVar('--c-muted') }} axisLine={false} tickLine={false} dy={6} />
           <YAxis tick={{ fontSize: 11, fill: cssVar('--c-muted') }} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => `${v}h`} />
           <Tooltip

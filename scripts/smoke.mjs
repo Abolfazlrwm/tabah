@@ -1,0 +1,84 @@
+/**
+ * TABAH! — real-browser smoke test.
+ *
+ * The 137 vitest specs run in jsdom; this is the only check that loads the
+ * actual built artifact into actual Chromium:
+ *   1. the MV3 service worker registers (the extension is alive),
+ *   2. the popup opens and renders without throwing,
+ *   3. the dashboard opens, renders its navigation and can read chrome.storage,
+ *   4. neither page logs an uncaught error.
+ *
+ * Run: npm run smoke   (requires `npx playwright install chromium --no-shell`)
+ */
+import { chromium } from 'playwright';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const DIST = resolve('dist');
+const problems = [];
+
+function check(ok, label, detail = '') {
+  const line = `${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`;
+  console.log(line);
+  if (!ok) problems.push(line);
+}
+
+const userDataDir = mkdtempSync(join(tmpdir(), 'tabah-smoke-'));
+
+let context;
+try {
+  // MV3 extensions need the full Chromium build in new-headless mode — hence
+  // channel 'chromium' (the headless *shell* cannot load extensions).
+  context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+  });
+
+  // 1 — service worker
+  let [sw] = context.serviceWorkers();
+  if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 20000 });
+  const extensionId = sw ? new URL(sw.url()).host : '';
+  check(Boolean(sw), 'MV3 service worker registered', sw ? sw.url() : 'no SW target within 20s');
+  check(/^[a-p]{32}$/.test(extensionId), 'extension id looks sane', extensionId);
+
+  // 2 — popup
+  const popupErrors = [];
+  const popup = await context.newPage();
+  popup.on('pageerror', (e) => popupErrors.push(e.message));
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`, { waitUntil: 'networkidle' });
+  const popupTitle = await popup.title();
+  const popupContent = (await popup.locator('body').innerText()).length;
+  check(popupTitle.includes('TABAH!'), 'popup opens', `title "${popupTitle}"`);
+  check(popupContent > 200, 'popup renders content', `${popupContent} chars of body text`);
+  check(popupErrors.length === 0, 'popup throws nothing', popupErrors.join(' | ') || 'clean');
+
+  // 3 — dashboard
+  const dashErrors = [];
+  const dash = await context.newPage();
+  dash.on('pageerror', (e) => dashErrors.push(e.message));
+  await dash.goto(`chrome-extension://${extensionId}/src/dashboard/index.html`, { waitUntil: 'networkidle' });
+  const dashTitle = await dash.title();
+  const navCount = await dash.getByRole('button', { name: 'Achievements' }).count();
+  const storageReachable = await dash.evaluate(
+    () => new Promise((res) => chrome.storage.local.get(null, (v) => res(true)))
+  );
+  check(dashTitle.includes('TABAH!'), 'dashboard opens', `title "${dashTitle}"`);
+  check(navCount === 1, 'dashboard navigation renders', 'Achievements button found');
+  check(storageReachable, 'chrome.storage.local reachable', 'get(null) callback fired');
+  check(dashErrors.length === 0, 'dashboard throws nothing', dashErrors.join(' | ') || 'clean');
+} catch (err) {
+  console.error('HARNESS ERROR:', err.message);
+  problems.push(`HARNESS ${err.message}`);
+} finally {
+  if (context) await context.close().catch(() => {});
+  rmSync(userDataDir, { recursive: true, force: true });
+}
+
+if (problems.length > 0) {
+  console.error(`\nsmoke FAILED (${problems.length} problem${problems.length > 1 ? 's' : ''}):`);
+  for (const p of problems) console.error('  -', p);
+  process.exit(1);
+}
+console.log('\nsmoke PASSED — the built extension is alive in real Chromium');

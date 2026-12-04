@@ -43,3 +43,29 @@ jobs:
 
       - name: Verify build output
         run: npm run verify
+
+  smoke:
+    name: Real-browser smoke (MV3 SW · popup · dashboard)
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium (full build — the headless shell cannot load extensions)
+        run: npx playwright install --with-deps chromium --no-shell
+
+      - name: Build
+        run: npm run build
+
+      - name: Smoke the built extension in real Chromium
+        run: npm run smoke

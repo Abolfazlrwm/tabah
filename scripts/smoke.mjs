@@ -62,7 +62,7 @@ try {
   const dashTitle = await dash.title();
   const navCount = await dash.getByRole('button', { name: 'Achievements' }).count();
   const storageReachable = await dash.evaluate(
-    () => new Promise((res) => chrome.storage.local.get(null, (v) => res(true)))
+    () => new Promise((res) => chrome.storage.local.get(null, () => res(true)))
   );
   check(dashTitle.includes('TABAH!'), 'dashboard opens', `title "${dashTitle}"`);
   check(navCount === 1, 'dashboard navigation renders', 'Achievements button found');

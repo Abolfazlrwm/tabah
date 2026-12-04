@@ -68,14 +68,14 @@ export function Button({
   type?: 'button' | 'submit';
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-tile font-medium transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center gap-2 rounded-tile font-medium transition-all duration-fast active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50 disabled:cursor-not-allowed';
   const sizes = { sm: 'px-2.5 py-1.5 text-2xs', md: 'px-3.5 py-2 text-micro', lg: 'px-5 py-2.5 text-body' };
   const variants = {
-    primary: 'bg-primary text-white hover:bg-primary/85 shadow-glow-sm hover:shadow-glow',
-    accent: 'bg-accent text-white hover:bg-accent/85',
+    primary: 'bg-primary text-on-primary shadow-glow-sm hover:bg-primary/90 hover:shadow-glow hover:-translate-y-px',
+    accent: 'bg-accent text-on-accent hover:bg-accent/90 hover:-translate-y-px',
     danger: 'bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25',
     ghost: 'text-muted hover:text-text hover:bg-surface-2',
-    soft: 'bg-primary/15 text-primary-soft border border-primary/30 hover:bg-primary/25',
+    soft: 'bg-primary/15 text-primary-soft border border-primary/30 hover:bg-primary/25 hover:-translate-y-px',
   };
   return (
     <button
@@ -112,7 +112,7 @@ export function StatTile({
   const tone =
     deltaTone === 'positive' ? ' text-success' : deltaTone === 'negative' ? ' text-danger' : ' text-muted';
   return (
-    <div className={`rounded-tile border border-line/15 bg-surface-2/60 p-3.5 ${className}`}>
+    <div className={`rounded-tile border border-line/15 bg-surface-2/60 p-3.5 transition-all duration-fast hover:-translate-y-0.5 hover:border-line/30 hover:shadow-card ${className}`}>
       <div className="flex items-center gap-1.5 text-muted">
         <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>
         <span className="text-2xs font-medium uppercase tracking-wider">{label}</span>
@@ -192,8 +192,8 @@ export function Toggle({
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-fast ${
-            checked ? 'left-[22px]' : 'left-0.5'
-          }`}
+          checked ? 'left-[22px]' : 'left-0.5'
+        } ${checked ? 'bg-surface' : 'bg-surface border border-line/40'}`}
         />
       </button>
     </label>
@@ -317,7 +317,7 @@ export function Tabs<T extends string>({
           onClick={() => onChange(tab.id)}
           className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-2xs font-medium transition-all duration-fast ${
             active === tab.id
-              ? 'bg-primary text-white shadow-glow-sm'
+              ? 'bg-primary text-on-primary shadow-glow-sm'
               : 'text-muted hover:bg-surface hover:text-text'
           }`}
         >

@@ -123,7 +123,7 @@ export default function DashboardApp() {
               {t.icon}
               {t.label}
               {t.id === 'achievements' && unseen.length > 0 && (
-                <span className="ml-auto rounded-pill bg-accent px-1.5 py-0.5 text-2xs font-bold text-white">
+                <span className="ml-auto rounded-pill bg-accent px-1.5 py-0.5 text-2xs font-bold text-on-accent">
                   {unseen.length}
                 </span>
               )}

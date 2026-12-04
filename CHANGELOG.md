@@ -4,6 +4,10 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-04
+
+Visual identity release — no behaviour, storage or permission changes; it just looks like a product someone loved building.
+
 ### Changed
 - **Visual identity v2 — "warm paper & ink"**: the violet/neon palette is replaced by a natural, earthy design system — warm charcoal surfaces, lamp-amber primary, terracotta accent, sage success and a cream-paper light theme. Adds a film-grain texture, staggered entrance animations, hover lifts on cards/buttons/stat tiles, press feedback on buttons, an `on-primary`/`on-accent` contrast token and `prefers-reduced-motion` support. All token names are unchanged; functionality, themes, RTL and the 137 tests are untouched.
 

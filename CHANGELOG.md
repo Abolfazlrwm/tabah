@@ -4,6 +4,14 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.3.4] — 2026-12-04
+
+### Added
+- **Real-browser smoke test** (`npm run smoke`): the built extension is loaded into headless Chromium (Playwright, full build — the headless shell cannot load extensions) and the run fails unless the MV3 service worker registers, the popup and dashboard open and render without throwing, and `chrome.storage.local` is reachable. Wired into CI as a job that gates on the quality job — the artifact itself is now verified on every push, not just its units.
+
+### Changed
+- All six README screenshots regenerated from the current "warm paper & ink" UI at the original dimensions (they still showed the retired violet palette).
+
 ## [1.3.3] — 2026-12-04
 
 ### Changed

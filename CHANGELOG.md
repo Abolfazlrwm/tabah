@@ -4,6 +4,10 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-03
+
+Store-readiness & packaging fix release — caught by the first real-world install of v1.3.0.
+
 ### Added
 - `deploy-landing.yml`: optional CI auto-deploy of `landing/` to the Vercel production of `tabah-landing` on every push that touches the folder; it skips itself until configured (`VERCEL_TOKEN` Actions secret, or the native Git integration). `landing/.vercel/project.json` pins the deploy target — project identifiers only, no secrets.
 - Branded social preview card (`landing/assets/social-preview.png`, 1280×640) and complete Open Graph / Twitter meta tags on the landing page — link sharing now renders a real preview card instead of an unrenderable SVG.
@@ -13,6 +17,9 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 ### Changed
 - The manifest now carries `homepage_url`, pointing at the live landing page.
 - CI cancels superseded in-progress runs of the same branch (`concurrency.cancel-in-progress`).
+
+### Fixed
+- **Install blocker**: the manifest declared `default_locale` without any `_locales/` subtree, so Chrome refused to load the v1.3.0 ZIP ("Default locale was specified, but _locales subtree is missing"). The vestigial key is removed — localization is fully in-app (English/فارسی, RTL) — and `verify-build` now enforces the `default_locale` ⇔ `_locales` invariant so this class of bug can never ship again.
 
 ## [1.3.0] — 2026-12-02
 

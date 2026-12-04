@@ -9,7 +9,7 @@ Everything the Web Store dashboard asks for, in one place, prepared from the rea
 | Name | `TABAH!` — must stay identical to `manifest.json` → `"name": "TABAH!"` |
 | Version | comes from the manifest (`1.3.0`); update via the release pipeline, never by hand |
 | Category | Productivity |
-| Languages | English, فارسی (`default_locale: en`, `_locales/` bundles) |
+| Languages | English, فارسی — in-app language switch, RTL-aware (no `_locales/` bundles; the manifest intentionally carries no `default_locale`) |
 | Manifest key limits | `minimum_chrome_version: 110` → store minimum OS support is unaffected |
 
 ## 2. Summary (≤ 132 characters — currently 117)

@@ -3,6 +3,7 @@
  * TABAH! — production build verifier.
  * Checks the manifest ↔ dist consistency that Chrome will enforce:
  *   - manifest.json parses and matches package.json version
+ *   - default_locale, if set, has a matching _locales/<locale>/messages.json
  *   - every file the manifest references exists in dist/
  *   - background.js is self-contained (no static imports — MV3 SW safety)
  *   - every asset referenced by the built HTML pages exists
@@ -37,6 +38,13 @@ if (!existsSync(manifestPath)) {
   if (manifest.manifest_version !== 3) fail('manifest_version must be 3');
   if (manifest.version !== pkg.version) {
     fail(`version mismatch: manifest ${manifest.version} vs package.json ${pkg.version}`);
+  }
+  // default_locale requires the matching _locales subtree (Chrome enforces this at load time)
+  if (manifest.default_locale) {
+    const localePath = join(dist, '_locales', manifest.default_locale, 'messages.json');
+    if (!existsSync(localePath)) {
+      fail(`default_locale "${manifest.default_locale}" but dist/_locales/${manifest.default_locale}/messages.json is missing — Chrome will refuse to load the extension`);
+    }
   }
   // referenced files
   const refs = [

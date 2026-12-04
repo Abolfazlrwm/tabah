@@ -209,7 +209,7 @@ No `host_permissions`, no content scripts, no remote code.
 | Landing page | [tabah-landing.vercel.app](https://tabah-landing.vercel.app) — live on Vercel; the zero-build page lives in [`landing/`](landing/) ([deploy guide](landing/README.md)) |
 | Releases | [latest ZIP](https://github.com/Abolfazlrwm/tabah/releases/latest) — install without building |
 | Security | [private vulnerability reporting](https://github.com/Abolfazlrwm/tabah/security) — see [SECURITY.md](SECURITY.md) |
-| Docs | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) — deep-dive and contributor guide |
+| Docs | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [DEVELOPMENT.md](docs/DEVELOPMENT.md) · [STORE-LISTING.md](docs/STORE-LISTING.md) — deep-dive, contributor guide and the store launch kit |
 | فارسی | [README.fa.md](README.fa.md) — same document in Persian |
 
 ---

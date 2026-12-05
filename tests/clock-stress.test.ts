@@ -15,17 +15,22 @@
  * CI, the 23h/25h day-length pins fail loudly instead of the DST tests
  * silently degrading to UTC and passing vacuously.
  */
-process.env.TZ = 'America/New_York';
-
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Tracker, SEGMENT_CAP_MS, EVENT_GRACE_MS, continuesStreak } from '../src/background/tracker';
 import { TabahStore } from '../src/core/storage';
 import { aggregateRange, trailingDayKeys } from '../src/core/aggregations';
 import { dayKey, dayStart, nextDayKey, prevDayKey, splitAcrossDays, MS } from '../src/core/time';
 import { FakeClock, FakeStorage, localTime } from './helpers';
 
+// vi.stubEnv is the typed, vitest-native way to flip the timezone at runtime
+// (the tests tsconfig intentionally has no @types/node). On POSIX, Date math
+// re-reads TZ on every call — verified by the self-check below.
+beforeAll(() => {
+  vi.stubEnv('TZ', 'America/New_York');
+});
+
 afterAll(() => {
-  process.env.TZ = 'UTC';
+  vi.unstubAllEnvs();
 });
 
 /** Fresh tracker + store + manually-advanceable clock (as in tracker.test.ts). */

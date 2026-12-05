@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-137%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-164%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)](#privacy)
@@ -73,7 +73,7 @@ A full analytics dashboard with a game layer on top. Everything stays on your ma
 
 ### Test coverage
 
-137 tests run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` — the numbers that matter. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push. The same job then runs an **axe-core accessibility audit** (WCAG 2.x A/AA) against the popup and the dashboard in both themes; critical or serious contrast/semantics violations fail the build.
+164 tests — example-based plus **property-based** (fast-check: ~2,700 randomized cases per run over the time/aggregation/XP/roast cores) — run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` — the numbers that matter. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push. The same job then runs an **axe-core accessibility audit** (WCAG 2.x A/AA) against the popup and the dashboard in both themes; critical or serious contrast/semantics violations fail the build. A **bundle budget** (gzip ceilings per chunk) and a runtime **dependency audit** close the loop.
 
 | Module | Lines |
 | --- | --- |
@@ -148,7 +148,7 @@ src/
   styles/            design tokens (CSS variables) + tailwind layers
 public/              manifest.json + icons
 scripts/             icon generator, build verifier, zip packager
-tests/               vitest suite (137 tests)
+tests/               vitest suite (164 tests, incl. 27 property-based)
 ```
 
 ### How the tracking works (short version)

@@ -4,6 +4,17 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-05
+
+### Added
+- **Property-based suite** (`tests/properties.test.ts`, fast-check): 27 properties × ~100 randomized cases each run against the pure core on every test run — time conservation across midnights, DST-proof calendar stepping, order-independent aggregation, bounded shares, monotone/banded levels, clamped XP, and a roast engine that is total (any input → non-empty, deterministic). Suite is now **164 tests ≈ 2,700+ cases per push**.
+- **Bundle budget gate** (`npm run budget`): the v1.4.0 measurements are now hard gzip ceilings in CI — popup 8 KB, shared chunk 75 KB, dashboard 140 KB, service worker 12 KB, 250 KB total. Bloat fails the build.
+- **Dependency audit gate**: `npm audit --omit=dev --audit-level=high` runs in CI (currently 0 vulnerabilities in runtime deps).
+
+### Fixed
+- **DST day-stepping bug (real, found by the property suite)**: `nextDayKey`/`prevDayKey` stepped by epoch `+24h` instead of calendar dates, and `trailingDayKeys`/`aggregateRange` stepped cursors the same way. On a 25-hour fall-back day (any DST timezone, ~2 days a year), "next day" resolved back to the same day and trailing ranges repeated a day — double-counting it in the dashboard's windows and the weekly aggregate. All stepping is now calendar-based; UTC behavior is unchanged and all pre-existing tests still pass.
+- `pct()` now clamps to its documented 0–100 contract — a malformed `part > whole` could previously emit `>100%` into UI copy.
+
 ## [1.4.0] — 2026-12-04
 
 ### Added

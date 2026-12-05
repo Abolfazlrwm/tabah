@@ -7,7 +7,7 @@
  */
 
 import type { DayAggregate, DayStats, DomainUsage, PeriodAggregate } from './types';
-import { dayKey, dayStart, MS } from './time';
+import { dayKey, dayStart, nextDayStart, prevDayKey } from './time';
 
 /** Minimal shape needed to merge domain usage (a real DayStats always satisfies it). */
 export type DomainSource = Pick<DayStats, 'byDomain' | 'totalMs'>;
@@ -47,7 +47,7 @@ export function aggregateRange(days: Record<string, DayStats>, fromKey: string, 
     const key = dayKey(cursor);
     const day = days[key];
     if (day && (day.totalMs > 0 || day.visitCount > 0)) selected.push(day);
-    cursor += MS.day;
+    cursor = nextDayStart(cursor); // calendar step — epoch +24h repeats keys on 25h DST days
   }
   const activeDays = selected.map(aggregateDay);
   const totalMs = activeDays.reduce((s, d) => s + d.totalMs, 0);
@@ -61,12 +61,16 @@ export function aggregateRange(days: Record<string, DayStats>, fromKey: string, 
   };
 }
 
-/** The trailing `n` day keys ending at `todayKey` (inclusive). */
+/** The trailing `n` day keys ending at `todayKey` (inclusive). Calendar-stepped
+ *  via prevDayKey, so DST fall-back days (25h) can't repeat a key. */
 export function trailingDayKeys(todayKey: string, n: number): string[] {
   const keys: string[] = [];
-  const start = dayStart(todayKey);
-  for (let i = n - 1; i >= 0; i--) keys.push(dayKey(start - i * MS.day));
-  return keys;
+  let key = todayKey;
+  for (let i = 0; i < n; i++) {
+    keys.push(key);
+    key = prevDayKey(key);
+  }
+  return keys.reverse();
 }
 
 /** Aggregate the last `n` local days ending today. */

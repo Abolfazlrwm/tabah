@@ -44,6 +44,12 @@ jobs:
       - name: Verify build output
         run: npm run verify
 
+      - name: Dependency audit (runtime deps, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Bundle budget (gzip ceilings per chunk)
+        run: npm run budget
+
   smoke:
     name: Real-browser smoke (MV3 SW · popup · dashboard)
     needs: quality

@@ -35,14 +35,17 @@ export function nextDayStart(ms: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
 }
 
-/** Day key of the previous local day. */
+/** Day key of the previous local day. Calendar-stepped, so DST-safe. */
 export function prevDayKey(key: string): string {
-  return dayKey(dayStart(key) - 1);
+  const d = new Date(dayStart(key));
+  return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime());
 }
 
-/** Day key of the next local day. */
+/** Day key of the next local day. Calendar-stepped, so DST-safe (epoch + 24h
+ *  would land back inside a 25-hour fall-back day and repeat it). */
 export function nextDayKey(key: string): string {
-  return dayKey(dayStart(key) + MS.day);
+  const d = new Date(dayStart(key));
+  return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
 }
 
 /** Whole days between two day keys (b - a). Pure calendar math. */
@@ -90,10 +93,11 @@ export function formatClock(ms: number): string {
   return `${h}:${String(m).padStart(2, '0')}`;
 }
 
-/** Round-trip safe percentage (0–100, one decimal). */
+/** Round-trip safe percentage (0–100, one decimal). Clamped, so a malformed
+ *  part > whole can never leak a >100% share into UI copy. */
 export function pct(part: number, whole: number): number {
   if (whole <= 0) return 0;
-  return Math.round((part / whole) * 1000) / 10;
+  return Math.max(0, Math.min(100, Math.round((part / whole) * 1000) / 10));
 }
 
 /**

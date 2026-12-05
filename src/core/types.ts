@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 /** Current persisted-schema version. Bump when `TabahData` changes and add a migration. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface TabahData {
   version: number;

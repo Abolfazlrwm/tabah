@@ -10,6 +10,7 @@ import {
   sanitizeDay,
   validateData,
 } from '../src/core/storage';
+import { SCHEMA_VERSION } from '../src/core/types';
 import { dayKey, MS } from '../src/core/time';
 import { FakeStorage } from './helpers';
 
@@ -18,7 +19,7 @@ const NOW = new Date(2026, 5, 15, 12, 0).getTime();
 describe('defaults', () => {
   it('produces a valid fresh dataset', () => {
     const data = defaultData(NOW);
-    expect(data.version).toBe(1);
+    expect(data.version).toBe(SCHEMA_VERSION);
     expect(data.days).toEqual({});
     expect(data.settings.trackingEnabled).toBe(true);
     expect(data.settings.roastIntensity).toBe('savage');
@@ -76,9 +77,9 @@ describe('validation & repair', () => {
 
 describe('migrations', () => {
   it('treats absent/pre-version data as a fresh install', () => {
-    expect(migrateData(undefined, NOW).version).toBe(1);
-    expect(migrateData({}, NOW).version).toBe(1);
-    expect(migrateData({ foo: 'bar' }, NOW).version).toBe(1);
+    expect(migrateData(undefined, NOW).version).toBe(SCHEMA_VERSION);
+    expect(migrateData({}, NOW).version).toBe(SCHEMA_VERSION);
+    expect(migrateData({ foo: 'bar' }, NOW).version).toBe(SCHEMA_VERSION);
   });
 
   it('passes valid current-version data through', () => {
@@ -90,7 +91,7 @@ describe('migrations', () => {
   it('caps a too-new version down to supported data without crashing', () => {
     const future = { ...defaultData(NOW), version: 99 };
     const out = migrateData(future, NOW);
-    expect(out.version).toBe(1);
+    expect(out.version).toBe(SCHEMA_VERSION);
   });
 });
 
@@ -119,7 +120,7 @@ describe('TabahStore round-trip (persistence)', () => {
     const loaded = await store.load();
     expect(loaded.days['2026-06-15']?.totalMs).toBe(60_000);
     expect(loaded.meta.lastWriteAt).toBe(NOW);
-    expect(loaded.version).toBe(1);
+    expect(loaded.version).toBe(SCHEMA_VERSION);
   });
 
   it('mutate() is an atomic read-modify-write', async () => {

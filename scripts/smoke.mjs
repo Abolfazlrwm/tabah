@@ -1,12 +1,15 @@
 /**
  * TABAH! — real-browser smoke test.
  *
- * The 137 vitest specs run in jsdom; this is the only check that loads the
+ * The vitest suite runs in jsdom; this is the only check that loads the
  * actual built artifact into actual Chromium:
  *   1. the MV3 service worker registers (the extension is alive),
  *   2. the popup opens and renders without throwing,
  *   3. the dashboard opens, renders its navigation and can read chrome.storage,
- *   4. neither page logs an uncaught error.
+ *   4. neither page logs an uncaught error,
+ *   5. both pages load inside their time budget — a slow page is a broken
+ *      page (generous ceilings: they catch catastrophic regressions, not
+ *      runner jitter).
  *
  * Run: npm run smoke   (requires `npx playwright install chromium --no-shell`)
  */
@@ -43,22 +46,27 @@ try {
   check(Boolean(sw), 'MV3 service worker registered', sw ? sw.url() : 'no SW target within 20s');
   check(/^[a-p]{32}$/.test(extensionId), 'extension id looks sane', extensionId);
 
-  // 2 — popup
+  // 2 — popup (with load-time budget)
   const popupErrors = [];
   const popup = await context.newPage();
   popup.on('pageerror', (e) => popupErrors.push(e.message));
+  const popupT0 = Date.now();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`, { waitUntil: 'networkidle' });
+  const popupLoadMs = Date.now() - popupT0;
   const popupTitle = await popup.title();
   const popupContent = (await popup.locator('body').innerText()).length;
   check(popupTitle.includes('TABAH!'), 'popup opens', `title "${popupTitle}"`);
   check(popupContent > 200, 'popup renders content', `${popupContent} chars of body text`);
+  check(popupLoadMs < 8000, 'popup loads within budget', `${popupLoadMs}ms (budget 8s)`);
   check(popupErrors.length === 0, 'popup throws nothing', popupErrors.join(' | ') || 'clean');
 
-  // 3 — dashboard
+  // 3 — dashboard (with load-time budget)
   const dashErrors = [];
   const dash = await context.newPage();
   dash.on('pageerror', (e) => dashErrors.push(e.message));
+  const dashT0 = Date.now();
   await dash.goto(`chrome-extension://${extensionId}/src/dashboard/index.html`, { waitUntil: 'networkidle' });
+  const dashLoadMs = Date.now() - dashT0;
   const dashTitle = await dash.title();
   const navCount = await dash.getByRole('button', { name: 'Achievements' }).count();
   const storageReachable = await dash.evaluate(
@@ -67,6 +75,7 @@ try {
   check(dashTitle.includes('TABAH!'), 'dashboard opens', `title "${dashTitle}"`);
   check(navCount === 1, 'dashboard navigation renders', 'Achievements button found');
   check(storageReachable, 'chrome.storage.local reachable', 'get(null) callback fired');
+  check(dashLoadMs < 12000, 'dashboard loads within budget', `${dashLoadMs}ms (budget 12s)`);
   check(dashErrors.length === 0, 'dashboard throws nothing', dashErrors.join(' | ') || 'clean');
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);

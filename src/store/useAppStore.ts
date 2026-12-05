@@ -30,7 +30,7 @@ import { CHALLENGE_MAP } from '../core/gamification/challenges';
 import { challengeDisplay } from '../core/gamification/engine';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
 import { formatDuration } from '../core/time';
-import { buildExportBundle, applyImport, buildImportPreview, exportFilename } from '../core/transfer';
+import { buildExportBundle, applyImport, buildImportPreview, exportFilename, sanitizeExportBundle } from '../core/transfer';
 import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
 import { buildDemoData } from './demoData';
 
@@ -324,7 +324,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!preview.valid) {
       return { ok: false, message: preview.error ?? 'Import failed validation.' };
     }
-    const bundle = JSON.parse(raw) as Parameters<typeof applyImport>[1];
+    // Never trust the parsed file directly — same validate + migrate chain the
+    // store uses, so old-schema exports upgrade on the way in and hand-edited
+    // files are repaired before they can touch live data.
+    const bundle = sanitizeExportBundle(JSON.parse(raw));
+    if (!bundle) {
+      return { ok: false, message: 'This file was not exported by TABAH!.' };
+    }
     const store = activeStore();
     void store.mutate((data) => {
       applyImport(data, bundle, mode);

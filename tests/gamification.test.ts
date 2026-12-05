@@ -99,7 +99,7 @@ describe('streaks & daily bonus', () => {
     addDay(data, dayKey(now), 30_000); // 30s
     runGamification(data, now);
     expect(data.profile.streak.current).toBe(0);
-    expect(data.profile.dailyBonusDay).toBeUndefined();
+    expect(data.profile.dailyBonusDay).toBeNull();
     // no streak bonus, but the very first tracked day still pays First Steps
     expect(data.profile.xp).toBe(25);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyImport, buildExportBundle, buildImportPreview, exportFilename } from '../src/core/transfer';
 import { defaultData } from '../src/core/storage';
-import type { TabahData } from '../src/core/types';
+import { SCHEMA_VERSION, type TabahData } from '../src/core/types';
 import { MS, dayKey } from '../src/core/time';
 import { localTime } from './helpers';
 
@@ -29,7 +29,7 @@ describe('export', () => {
   it('produces a self-describing bundle', () => {
     const bundle = buildExportBundle(seededData());
     expect(bundle.app).toBe('tabah');
-    expect(bundle.version).toBe(1);
+    expect(bundle.version).toBe(SCHEMA_VERSION);
     expect(bundle.exportedAt).toBeGreaterThan(0);
     expect(bundle.days[dayKey(NOW - MS.day)]?.totalMs).toBe(3 * MS.hour);
     expect(bundle.profile.xp).toBe(250);
@@ -50,7 +50,7 @@ describe('import validation (strict)', () => {
     expect(preview.dayCount).toBe(1);
     expect(preview.totalMs).toBe(3 * MS.hour);
     expect(preview.daySpan).toEqual({ from: dayKey(NOW - MS.day), to: dayKey(NOW - MS.day) });
-    expect(preview.importedVersion).toBe(1);
+    expect(preview.importedVersion).toBe(SCHEMA_VERSION);
   });
 
   it('rejects non-JSON', () => {

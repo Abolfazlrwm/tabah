@@ -50,6 +50,7 @@ export function defaultProfile(): Profile {
     achievements: {},
     streak: { current: 0, best: 0, lastActiveDay: null },
     challenges: { date: '', items: [] },
+    dailyBonusDay: null,
   };
 }
 
@@ -163,6 +164,10 @@ function sanitizeProfile(raw: unknown): Profile {
       lastActiveDay: isDayKey(streakRaw.lastActiveDay) ? (streakRaw.lastActiveDay as string) : null,
     },
     challenges: { date: isDayKey(challengesRaw.date) ? (challengesRaw.date as string) : '', items },
+    // Persisted by the gamification engine (first-activity bonus stamp). Round-
+    // tripping it here is load-bearing: dropping it on read would silently
+    // reset engine state on every restart.
+    dailyBonusDay: isDayKey(raw.dailyBonusDay) ? (raw.dailyBonusDay as string) : null,
   };
 }
 
@@ -203,9 +208,18 @@ type Migration = (data: TabahData) => TabahData;
  * Ordered migration table. Each entry upgrades data from `version` to
  * `version + 1`. Add future migrations here — never mutate old entries.
  */
-const MIGRATIONS: Record<number, Migration> = {
+/**
+ * Ordered migration table. Each entry upgrades data from `version` to
+ * `version + 1`. Add future migrations here — never mutate old entries.
+ * Exported so tests can fault-inject (missing/throwing steps); treat as internal.
+ */
+export const MIGRATIONS: Record<number, Migration> = {
   // 0 → 1: fresh installs predate migrations; nothing to transform.
   0: (data) => data,
+  // 1 → 2 (v1.7.0): profile gains the explicit `dailyBonusDay` stamp.
+  // v1 stores simply never had the key — default it to null ("no bonus
+  // awarded yet"); the engine writes it from then on and it round-trips.
+  1: (data) => ({ ...data, profile: { ...data.profile, dailyBonusDay: data.profile.dailyBonusDay ?? null } }),
 };
 
 export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
@@ -218,7 +232,19 @@ export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
   let version = data.version;
   while (version < SCHEMA_VERSION) {
     const step = MIGRATIONS[version];
-    data = step ? step(data) : defaultData(now);
+    if (step) {
+      try {
+        data = step(data);
+      } catch (err) {
+        // A buggy migration must never take the user's history down with it:
+        // keep the validated pre-step shape and move on. The sanitizers that
+        // run on every load/save heal whatever shape drift the skip causes.
+        console.error(`[tabah] migration ${version}→${version + 1} failed — skipping:`, err);
+      }
+    }
+    // A missing step passes through rather than wiping. (The old
+    // `defaultData` fallback silently erased a year of history on a dev
+    // mistake — the one failure mode a migration system must never have.)
     version += 1;
   }
   data.version = SCHEMA_VERSION;

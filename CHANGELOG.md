@@ -4,6 +4,23 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-05
+
+### Added
+- **Schema migrations upgraded from mechanism to contract** (`SCHEMA_VERSION = 2`):
+  - v1 → v2 step: the profile gains the explicit `dailyBonusDay` stamp (v1 stores default to null);
+  - **fault isolation in the migration loop**: a MISSING step now passes through instead of silently wiping the store (the old `defaultData` fallback could have erased a year of history on a dev mistake), and a THROWING step is skipped with a loud console error — `load()` never rejects, history never dies;
+  - `tests/migrations.test.ts` (17 tests): a realistic ≤1.6.x store through v1→v2 byte-faithfully, idempotency, pre-versioned stores, the documented future-version downgrade contract (clamp + sanitize), fault injection for both failure modes, the live end-to-end path (a real v1 store in chrome.storage loading as v2 — the actual "user just updated the extension" event), and the import path (old exports migrate on the way in; hostile profiles repaired before touching live data; merge semantics preserved on existing days).
+- **Perf budget gate** (`tests/perf.test.ts`, 9 budgets): algorithmic latency floors on 400 days × 100 domains (~40k records, the retention ceiling) — `migrateData` 34ms/600, `validateData` 14ms/400, a full-year `aggregateRange` 16ms/120, trailing windows 0.3ms/25, prune 0.2ms/60, 20k `dayKey` + 5k `splitAcrossDays` 8ms/200, `runGamification` on full history 0.4ms/250, a 300-day import preview 11ms/900. Ceilings sit 15–30× above observed cost so slow CI runners never flake, while an accidental O(n²) (which costs 100×+) fails the build. Observed times are printed in the CI log.
+- **Load-time budgets in the real-browser smoke** (popup 8s / dashboard 12s ceilings): a slow page is a broken page.
+- **Hardened import path** (`sanitizeExportBundle`): `applyImport` re-runs the full validate + migrate chain, and `useAppStore.importStats` no longer blind-casts the parsed file — old-schema exports are upgraded on the way in and hand-edited files are repaired instead of trusted.
+
+### Fixed
+- **`profile.dailyBonusDay` round-trip**: the gamification engine wrote it but `sanitizeProfile` dropped it on every read, resetting any engine state it carried on every restart. It is now persisted, defaulted (`null`), carried through the migration, and pinned by a save/load round-trip test.
+- Stale literal pins in older tests moved to the `SCHEMA_VERSION` constant (they broke exactly as designed when the schema moved to 2).
+
+Suite is now **205 tests** — 27 property-based (≈2,700 randomized cases) + 15 clock-stress + 17 migration pins + 9 perf budgets — plus enforced per-file coverage floors (transfer branches rose to 70.7% with the new path fully covered).
+
 ## [1.6.0] — 2026-12-05
 
 ### Added

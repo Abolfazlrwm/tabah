@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-179%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-205%20passing-brightgreen)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20local-success)](#privacy)
@@ -73,7 +73,7 @@ A full analytics dashboard with a game layer on top. Everything stays on your ma
 
 ### Test coverage
 
-179 tests — example-based, **property-based** (fast-check: ~2,700 randomized cases per run over the time/aggregation/XP/roast cores) and **clock-abuse pins** (the stress suite runs pinned to America/New_York with real DST transitions: 23h and 25h days, sleep, backward and one-year clock jumps) — run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` and **enforced**: every engine file carries a per-file threshold at its measured floor, so any drop in core coverage fails the build. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push. The same job then runs an **axe-core accessibility audit** (WCAG 2.x A/AA) against the popup and the dashboard in both themes; critical or serious contrast/semantics violations fail the build. A **bundle budget** (gzip ceilings per chunk) and a runtime **dependency audit** close the loop.
+205 tests — example-based, **property-based** (fast-check: ~2,700 randomized cases per run over the time/aggregation/XP/roast cores), **clock-abuse pins** (the stress suite runs pinned to America/New_York with real DST transitions: 23h and 25h days, sleep, backward and one-year clock jumps), **schema-migration pins** (the whole upgrade path: a real v1 store in chrome.storage loads as v2, old exports migrate on import, and a missing or throwing migration step can never wipe history) and **perf budgets** (algorithmic latency floors on 400 days × 100 domains — an accidental O(n²) fails the build) — run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` and **enforced**: every engine file carries a per-file threshold at its measured floor, so any drop in core coverage fails the build. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing **and within their load-time budgets**, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push. The same job then runs an **axe-core accessibility audit** (WCAG 2.x A/AA) against the popup and the dashboard in both themes; critical or serious contrast/semantics violations fail the build. A **bundle budget** (gzip ceilings per chunk) and a runtime **dependency audit** close the loop.
 
 | Module | Lines |
 | --- | --- |
@@ -148,7 +148,7 @@ src/
   styles/            design tokens (CSS variables) + tailwind layers
 public/              manifest.json + icons
 scripts/             icon generator, build verifier, zip packager
-tests/               vitest suite (179 tests: 27 property-based + 15 clock-stress pins)
+tests/               vitest suite (205 tests: 27 property-based + 15 clock-stress + 17 migration + 9 perf-budget)
 ```
 
 ### How the tracking works (short version)

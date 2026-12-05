@@ -4,6 +4,17 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-05
+
+### Added
+- **Enforced coverage thresholds** (`vite.config.ts`): 13 per-file trip-wires pin every engine file at (or just under) its measured v1.5.0 floor — `tracker.ts` 100% lines / 95% branches, `time.ts` and `aggregations.ts` 100% lines, and so on. Any drop in core coverage now fails CI. UI surfaces, the SW shell and the roast template pools stay ungated **by design** (they are covered by the real-browser smoke and a11y gates, and by the property-based totality suite — the reasoning is documented in the config).
+- **Clock-stress suite** (`tests/clock-stress.test.ts`, 15 tests), pinned to `America/New_York` with real DST transitions (spring-forward 2026-03-08 = 23h day, fall-back 2026-11-01 = 25h day):
+  - regression pins for the v1.5.0 calendar-stepping fix *inside a real DST zone* — exact trailing windows across both transitions, exact 60s/30s midnight splits, each day selected exactly once in `aggregateRange`;
+  - the tracker's abuse contract, proven: an 8h sleep credits nothing beyond the evidence window and an immediate re-flush books zero (idempotent); a backward clock jump credits nothing negative; a one-year jump books only the 90s evidence window on the correct day; the repeated fall-back hour books exactly once;
+  - the suite **self-verifies the timezone** (23h/25h day-length pins), so if tzdata ever disappears from CI it fails loudly instead of silently degrading to UTC and passing vacuously.
+
+Suite is now **179 tests** — 27 property-based (≈2,700 randomized cases) + 15 clock-stress pins — plus enforced per-file coverage floors.
+
 ## [1.5.0] — 2026-12-05
 
 ### Added

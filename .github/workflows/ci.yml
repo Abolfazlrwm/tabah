@@ -69,3 +69,6 @@ jobs:
 
       - name: Smoke the built extension in real Chromium
         run: npm run smoke
+
+      - name: Accessibility audit (axe-core · WCAG 2.x A/AA · both themes)
+        run: npm run a11y

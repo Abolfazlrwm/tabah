@@ -68,12 +68,12 @@ A full analytics dashboard with a game layer on top. Everything stays on your ma
 | Charts | Recharts (dashboard), lightweight CSS charts (popup) |
 | State | Zustand |
 | Build | Vite (pages + separate self-contained service-worker build) |
-| Testing | Vitest + React Testing Library (jsdom) · real-browser smoke test (Playwright + Chromium) |
+| Testing | Vitest + React Testing Library (jsdom) · real-browser smoke test (Playwright + Chromium) · axe-core a11y audit (WCAG 2.x A/AA) |
 | Quality | ESLint 9 (flat config), Prettier, `tsc -b` strict |
 
 ### Test coverage
 
-137 tests run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` — the numbers that matter. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push.
+137 tests run on every push (see the [CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml) workflow, which also produces the coverage report). Coverage is scoped to `src/` — the numbers that matter. CI also runs a **real-browser smoke test**: the built extension is loaded into headless Chromium, and the run fails unless the MV3 service worker registers, the popup and dashboard open without throwing, and `chrome.storage` is reachable — so the artifact itself, not just the units, is verified on every push. The same job then runs an **axe-core accessibility audit** (WCAG 2.x A/AA) against the popup and the dashboard in both themes; critical or serious contrast/semantics violations fail the build.
 
 | Module | Lines |
 | --- | --- |

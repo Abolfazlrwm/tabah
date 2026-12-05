@@ -4,6 +4,17 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-04
+
+### Added
+- **Accessibility audit** (`npm run a11y`): axe-core runs against the real built extension in headless Chromium — the popup and the dashboard in **both** themes — enforcing WCAG 2.x A/AA. Wired into the CI smoke job. Result: zero critical/serious violations on any surface.
+
+### Fixed
+- **Light theme contrast (WCAG AA)**: the light-theme muted gray (`#7a7062`) and pale-clay text (`#b25e1a`) failed the 4.5:1 minimum on cream and primary washes (4.39:1 and 3.42:1 — both at 11–12px). Muted is now `#665e4f` (≥5.8:1 on every light surface) and primary-soft `#8a4312` (≥4.9:1 on cream and washes). Dark theme is untouched.
+
+### Measured
+- Bundle audit: the popup entry ships **2.7 KB gzipped** with zero chart code — recharts lives only in the dashboard chunk (120 KB gz); the service worker is self-contained at 7.1 KB gz. No restructuring needed; numbers pinned here for future regressions.
+
 ## [1.3.4] — 2026-12-04
 
 ### Added

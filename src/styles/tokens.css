@@ -54,10 +54,10 @@
   --c-surface-2: 248 244 236;
   --c-line: 178 166 148;
   --c-text: 43 38 30;        /* #2b261e ink */
-  --c-muted: 122 112 98;
+  --c-muted: 102 94 79;      /* #665e4f warm gray — ≥4.7:1 on every light surface (WCAG AA) */
 
   --c-primary: 156 81 21;        /* #9c5115 deep clay */
-  --c-primary-soft: 178 94 26;   /* #b25e1a */
+  --c-primary-soft: 138 67 18;   /* #8a4312 — ≥4.9:1 on cream and on primary washes (WCAG AA) */
   --c-accent: 176 74 46;         /* #b04a2e */
   --c-success: 92 122 62;        /* #5c7a3e olive ink */
   --c-warning: 158 116 20;       /* #9e7414 */

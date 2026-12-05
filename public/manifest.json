@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TABAH!",
-  "version": "1.3.4",
+  "version": "1.4.0",
   "description": "Your browser knows what you did today. A funny, privacy-first internet usage tracker with roasts, XP and a tiny mascot.",
   "minimum_chrome_version": "110",
   "homepage_url": "https://tabah-landing.vercel.app/",

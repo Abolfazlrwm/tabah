@@ -36,7 +36,7 @@ Then load it:
 | `npm run lint` | ESLint (flat config) |
 | `npm run format` | Prettier over `src/**` and top-level JSON/MD |
 | `npm run format:check` | Prettier check only |
-| `npm test` | Full vitest suite once (316 tests) |
+| `npm test` | Full vitest suite once (346 tests) |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run test:coverage` | Coverage run (v8 provider, scoped to `src/`) |
 | `npm run smoke` / `a11y` / `e2e` | Real-browser checks on the built `dist/` (run `npm run build` first). `PW_CHANNEL=msedge` uses an installed Chromium-based browser where Playwright's download is unavailable |
@@ -57,7 +57,7 @@ This is how the live demo (GitHub Pages) and the screenshots are produced. The e
 
 ## Testing
 
-- Suite: vitest + jsdom + Testing Library; 316 tests in 20 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
+- Suite: vitest + jsdom + Testing Library; 346 tests in 21 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
 - The tracking engine and all of `src/core` are deliberately free of `chrome.*` calls — test them as pure modules (see `tests/tracker.test.ts` for the pattern: inject `now`, drive transitions, assert on the store).
 - UI tests render real components against the demo fixture.
 - Coverage report is scoped to `src/` (the vendored/public asset globs are excluded in `vitest` config).

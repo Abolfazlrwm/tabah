@@ -7,6 +7,8 @@
  *   - Excluded domains (including `*.sub` wildcards) never produce stats.
  */
 
+import { siteName } from './siteNames';
+
 const SPECIAL_SCHEMES = new Set([
   'chrome',
   'chrome-extension',
@@ -70,49 +72,16 @@ function stripWww(host: string): string {
   return host.startsWith('www.') ? host.slice(4) : host;
 }
 
-/** A friendly display name: `mail.google.com` -> `Google Mail`, fallback to host. */
+/** Display name for a stored hostname (`mail.google.com` → `Gmail`). */
 export function domainDisplayName(domain: string): string {
-  const base = domain.split('.').slice(0, -1).join(' ') || domain;
-  const known: Record<string, string> = {
-    youtube: 'YouTube',
-    github: 'GitHub',
-    'stack overflow': 'Stack Overflow',
-    linkedin: 'LinkedIn',
-    instagram: 'Instagram',
-    facebook: 'Facebook',
-    twitter: 'X / Twitter',
-    x: 'X / Twitter',
-    reddit: 'Reddit',
-    tiktok: 'TikTok',
-    netflix: 'Netflix',
-    twitch: 'Twitch',
-    gmail: 'Gmail',
-    whatsapp: 'WhatsApp',
-    discord: 'Discord',
-    spotify: 'Spotify',
-    chatgpt: 'ChatGPT',
-    openai: 'OpenAI',
-    amazon: 'Amazon',
-    notion: 'Notion',
-    figma: 'Figma',
-    'amazon web services': 'AWS',
-  };
-  if (known[base]) return known[base];
-  if (base) {
-    return base
-      .split(' ')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
-  }
-  return domain;
+  return siteName(domain);
 }
 
 /**
  * Match a domain against the exclusion list.
- * Patterns: exact host (`youtube.com`) or wildcard subdomains (`*.google.com`
- * matches `mail.google.com` but not `google.com` itself). Matching is on the
- * full host including subdomains: `mail.google.com` matches `google.com` too
- * (subdomains of an excluded host are excluded).
+ * A pattern covers its host and every subdomain: `google.com` matches
+ * `google.com` and `mail.google.com`. The `*.google.com` form is accepted for
+ * familiarity and behaves the same way.
  */
 export function isExcluded(domain: string | null, excludedSites: string[]): boolean {
   if (!domain) return false;

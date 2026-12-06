@@ -1,15 +1,15 @@
 # Chrome Web Store listing — TABAH!
 
-Everything the Web Store dashboard asks for, in one place, prepared from the real implementation (source files, not guesses). The official ZIP is already store-ready: `manifest.json` at the archive root, 17 files, no dev artifacts, no source maps.
+Everything the Web Store dashboard asks for, in one place, prepared from the real implementation (source files, not guesses). The official ZIP is already store-ready: `manifest.json` at the archive root, no dev artifacts, no source maps.
 
 ## 1. Item identity
 
 | Field | Value |
 | --- | --- |
 | Name | `TABAH!` — must stay identical to `manifest.json` → `"name": "TABAH!"` |
-| Version | comes from the manifest (`1.3.0`); update via the release pipeline, never by hand |
+| Version | comes from the manifest; set by the release pipeline, never by hand |
 | Category | Productivity |
-| Languages | English, فارسی — in-app language switch, RTL-aware (no `_locales/` bundles; the manifest intentionally carries no `default_locale`) |
+| Languages | English (the UI is English-only for now; no `_locales/` bundles, so the manifest carries no `default_locale`) |
 | Manifest key limits | `minimum_chrome_version: 110` → store minimum OS support is unaffected |
 
 ## 2. Summary (≤ 132 characters — currently 117)
@@ -21,26 +21,28 @@ Your browser knows what you did today. A funny, privacy-first time tracker with 
 ## 3. Description (the long listing text)
 
 ```
-Your browser knows what you did today — and now it will tell you, with jokes.
+Your browser knows what you did today — and now it will tell you.
 
-TABAH! is a local-first time tracker for Chrome. It quietly measures how much
-time you give to each site, then shows up once a day with your report card:
-site totals, a daily verdict, and the occasional roast you probably deserved.
+TABAH! measures how much time you spend on each site and shows it back to
+you: a one-screen report card in the popup, a full dashboard with history
+and rankings, and a roast written from your own numbers.
 
-• Report card in the popup — today's sites, time per site, a verdict
-• Full dashboard — day switcher, site rankings, charts, achievements
-• Roasts & verdicts — honest, funny, occasionally painful
-• XP, levels and achievements — watching memes is now "grinding", technically
-• A tiny mascot who watches you procrastinate (and judges, softly)
-• Light & dark themes, English & فارسی, RTL-aware
-• Works fully offline — no account, no server, no analytics, ever
+• Honest tracking — only the tab you're looking at counts; it pauses when
+  you're away, keeps counting a video you're actually watching, and never
+  books sleep or restarts as browsing
+• Daily limits — give a site a budget and get one heads-up when you pass it
+• Today's total on the toolbar icon
+• Dashboard — daily history, site rankings, weekday rhythm, streaks
+• Roasts in three strengths, a tiny pixel owl, XP and achievements that
+  reward balance, not binging
+• Exclude any site and erase its history; export or import your data
+• Light and dark themes
 
-Privacy, for real this time:
-TABAH! has no host permissions — it cannot read any page's content. All data
-lives in Chrome's local storage on your machine. Uninstall and it is gone.
-There is no backend, no account and nothing to leak.
+Private by design: TABAH! stores only hostnames and times, never page
+content or full URLs. It has no host permissions, makes no network
+requests and has no account or server. Uninstall it and the data is gone.
 
-Manifest V3 · MIT licensed · source code on GitHub.
+Manifest V3 · open source (MIT) · github.com/Abolfazlrwm/tabah
 ```
 
 ## 4. Screenshots (1280×800 — the store's required size)
@@ -71,11 +73,11 @@ It runs entirely on your device.
 | Permission | Truthful justification (source-verified) |
 | --- | --- |
 | `storage` | Stores all usage data, settings and gamification state locally in `chrome.storage`. Nothing is written outside the browser profile and nothing leaves the device. |
-| `tabs` | Reads the URL and title of the *active, last-focused* tab to attribute browsing time per site, and opens the dashboard. Tab content is never read, and no tab data is transmitted anywhere. |
+| `tabs` | Reads the URL of the *active, last-focused* tab (reduced to its hostname immediately) and whether that tab is playing audio, to attribute browsing time per site; also opens the dashboard. Page content is never read, and no tab data is transmitted anywhere. |
 | `alarms` | A 30-second heartbeat alarm (`tabah-heartbeat`) wakes the MV3 service worker so usage segments are flushed even after Chrome suspends it. |
 | `idle` | Detects when the user is away or no Chrome window is focused, so unattended time is never credited to any site. |
 | `favicon` | Renders site icons in the dashboard through Chrome's own local `_favicon` API — icons are served by the browser itself, not fetched by the extension. |
-| `notifications` | Shows a lightweight notification when an achievement is unlocked. |
+| `notifications` | Shows a notification when a user-set daily site limit is reached, and (optionally) when an achievement is unlocked. |
 
 **Data-disclosure questionnaire:**
 

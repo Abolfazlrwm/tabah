@@ -260,5 +260,5 @@ describe('UI snapshot across DST (America/New_York)', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 20_000); // imports the whole UI store; generous for slow machines
 });

@@ -119,7 +119,7 @@ export function buildDemoData(now: number = Date.now()): TabahData {
     version: 1,
     days,
     profile,
-    settings: defaultSettings(),
+    settings: { ...defaultSettings(), siteLimits: { 'youtube.com': 120, 'reddit.com': 60 } },
     meta: { ...defaultMeta(now - 14 * MS.day), lastWriteAt: now },
   };
 }

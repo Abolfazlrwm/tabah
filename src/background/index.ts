@@ -22,12 +22,21 @@ import { runGamification } from '../core/gamification/engine';
 import { achievementRoast } from '../core/roast/engine';
 import { extractDomain } from '../core/urls';
 import { isExtensionContext } from '../chrome/api';
-import type { Settings } from '../core/types';
+import type { Settings, TabahData } from '../core/types';
+import { defaultSettings, sanitizeSettings } from '../core/storage';
+import { badgeText } from '../core/badge';
+import { limitStatuses, newlyExceeded } from '../core/limits';
+import { dayKey, formatDuration } from '../core/time';
+import { domainDisplayName } from '../core/urls';
+import { openDashboard } from '../chrome/api';
 import { ACHIEVEMENT_MAP } from '../core/gamification/achievements';
 import { parseWorkerMessage } from './messages';
 
 const HEARTBEAT_ALARM = 'tabah-heartbeat';
 const HEARTBEAT_MINUTES = 0.5;
+/** Which limits were already announced today (worker-only, outside the data document). */
+const ALERTS_KEY = 'tabah:limit-alerts';
+const BADGE_COLOR = '#c46d22';
 const IDLE_DETECTION_SECONDS = Math.round(IDLE_DETECTION_MS / 1000);
 
 const store: TabahStore = isExtensionContext() ? createStore() : (undefined as never);
@@ -43,16 +52,19 @@ if (isExtensionContext()) {
 // Settings cache (refreshed from storage changes)
 // ---------------------------------------------------------------------------
 
+let settings: Settings = defaultSettings();
+
 async function refreshSettings(): Promise<void> {
   if (!isExtensionContext()) return;
   const data = await store.load();
   applySettings(data.settings);
 }
 
-function applySettings(settings: Pick<Settings, 'excludedSites' | 'trackingEnabled'>): void {
+function applySettings(next: Settings): void {
+  settings = next;
   tracker.setSettings({
-    excludedSites: settings.excludedSites,
-    trackingEnabled: settings.trackingEnabled,
+    excludedSites: next.excludedSites,
+    trackingEnabled: next.trackingEnabled,
   });
 }
 
@@ -82,10 +94,14 @@ async function ensureHeartbeat(): Promise<void> {
  * or the tracker is disabled. Domains pass through the tracker's exclusion
  * filter (single source of truth).
  */
-async function resolveActiveDomain(): Promise<string | null> {
+async function resolveActiveTab(): Promise<{ domain: string | null; mediaPlaying: boolean }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab || !tab.url) return null;
-  return extractDomain(tab.url);
+  // Incognito is never tracked (the manifest also disallows it; this guards
+  // against a future manifest change).
+  if (!tab || !tab.url || tab.incognito) return { domain: null, mediaPlaying: false };
+  const domain = extractDomain(tab.url);
+  // `audible` is true while the tab produces sound (video, music, calls).
+  return { domain, mediaPlaying: Boolean(domain && tab.audible && settings.countMedia) };
 }
 
 /** System idle state right now (computed on demand from OS input time). */
@@ -106,21 +122,71 @@ function scheduleResync(): void {
 
 async function resync(): Promise<void> {
   try {
-    const [domain, idleState] = await Promise.all([resolveActiveDomain(), currentIdleState()]);
+    const [tab, idleState] = await Promise.all([resolveActiveTab(), currentIdleState()]);
     // Switches segments on a domain change / resume; otherwise only refreshes
-    // the activity evidence. Stays paused while the system is idle/locked.
-    // Atomic inside the tracker's transition queue.
-    await tracker.syncActive(domain, idleState);
-    await notifyUnlocked();
+    // the activity evidence. Stays paused while the system is idle/locked,
+    // unless the active tab is playing media. Atomic inside the tracker queue.
+    await tracker.syncActive(tab.domain, idleState, tab.mediaPlaying);
+    await afterTransition();
   } catch (err) {
     console.error('[TABAH] resync failed', err);
   }
 }
 
-/** Show notifications for achievements unlocked since the last flush. */
-async function notifyUnlocked(): Promise<void> {
-  if (!isExtensionContext()) return;
+/** Everything that reflects stored data outward: badge, limit alerts, achievements. */
+async function afterTransition(): Promise<void> {
   const data = await store.load();
+  await Promise.all([updateBadge(data), notifyLimits(data)]);
+  await notifyUnlocked(data);
+}
+
+let lastBadge: string | null = null;
+async function updateBadge(data: TabahData): Promise<void> {
+  const todayMs = data.days[dayKey(Date.now())]?.totalMs ?? 0;
+  const show = data.settings.showBadge && data.settings.trackingEnabled;
+  const text = show ? badgeText(todayMs) : '';
+  if (text === lastBadge) return;
+  lastBadge = text;
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setTitle({
+    title: data.settings.trackingEnabled
+      ? `TABAH! — ${formatDuration(todayMs)} today`
+      : 'TABAH! — tracking is paused',
+  });
+}
+
+/** One notification per site per day when a daily limit is crossed. */
+async function notifyLimits(data: TabahData): Promise<void> {
+  const today = dayKey(Date.now());
+  const statuses = limitStatuses(
+    Object.values(data.days[today]?.byDomain ?? {}),
+    data.settings.siteLimits,
+  );
+  if (!statuses.some((s) => s.usedMs >= s.limitMs)) return;
+  const stored = (await chrome.storage.local.get(ALERTS_KEY))[ALERTS_KEY] as
+    { day?: unknown; notified?: unknown } | undefined;
+  const notified =
+    stored?.day === today && Array.isArray(stored.notified)
+      ? stored.notified.filter((p): p is string => typeof p === 'string')
+      : [];
+  const fresh = newlyExceeded(statuses, notified);
+  if (fresh.length === 0) return;
+  await chrome.storage.local.set({
+    [ALERTS_KEY]: { day: today, notified: [...notified, ...fresh.map((s) => s.pattern)] },
+  });
+  for (const s of fresh) {
+    const name = domainDisplayName(s.pattern.replace(/^\*\./, ''));
+    await chrome.notifications.create(`tabah-limit-${s.pattern}`, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+      title: `${name}: daily limit reached`,
+      message: `${formatDuration(s.usedMs)} today, against your ${formatDuration(s.limitMs)} limit. Maybe that's enough ${name} for one day.`,
+    });
+  }
+}
+
+/** Show notifications for achievements unlocked since the last flush. */
+async function notifyUnlocked(data: TabahData): Promise<void> {
   if (!data.settings.achievementNotifications) return;
   const unseen = Object.entries(data.profile.achievements)
     .filter(([, state]) => !state.seen)
@@ -157,6 +223,7 @@ function markSeen(achievements: Record<string, { seen: boolean }>, ids: string[]
 if (isExtensionContext()) {
   // Every worker boot (not only install/startup) verifies the heartbeat and
   // warms the settings cache, so a worker revived by any event is complete.
+  void chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR }).catch(() => undefined);
   void Promise.all([ensureHeartbeat(), refreshSettings()]).catch((err) =>
     console.error('[TABAH] boot checks failed', err),
   );
@@ -189,11 +256,16 @@ if (isExtensionContext()) {
   chrome.tabs.onActivated.addListener(() => scheduleResync());
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-    if (!changeInfo.url && changeInfo.status !== 'complete') return;
+    const mediaChanged = changeInfo.audible !== undefined;
+    if (!changeInfo.url && changeInfo.status !== 'complete' && !mediaChanged) return;
     void (async () => {
       // Only react when the changed tab is the active one in the focused window.
       const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-      if (active && active.id === tabId) scheduleResync();
+      if (!active || active.id !== tabId) return;
+      // Media that just stopped proves the user was there until now, so a
+      // following idle pause is not back-dated into the video they watched.
+      if (changeInfo.audible === false && settings.countMedia) await tracker.notePresence();
+      scheduleResync();
     })().catch(() => undefined);
   });
 
@@ -214,17 +286,20 @@ if (isExtensionContext()) {
       await refreshSettings();
       if (idleState === 'active') {
         scheduleResync();
-      } else {
-        await tracker.handleIdleChanged(idleState, null);
+        return;
       }
-    })().catch(() => undefined);
+      const tab = await resolveActiveTab();
+      await tracker.handleIdleChanged(idleState, tab.domain, tab.mediaPlaying);
+      await afterTransition();
+    })().catch((err) => console.error('[TABAH] idle change failed', err));
   });
 
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name !== HEARTBEAT_ALARM) return;
     void (async () => {
-      await tracker.heartbeat(await currentIdleState());
-      await notifyUnlocked();
+      const [tab, idleState] = await Promise.all([resolveActiveTab(), currentIdleState()]);
+      await tracker.heartbeat(idleState, tab.mediaPlaying);
+      await afterTransition();
     })().catch((err) => console.error('[TABAH] alarm failed', err));
   });
 
@@ -232,21 +307,19 @@ if (isExtensionContext()) {
     if (area !== 'local') return;
     const change = changes['tabah:data'];
     if (!change) return;
-    // The new value is right here — re-parsing the whole store on every write
-    // (every heartbeat) was pure overhead. Fall back to a load if malformed.
-    const settings = (change.newValue as { settings?: Partial<Settings> } | undefined)?.settings;
-    if (
-      settings &&
-      Array.isArray(settings.excludedSites) &&
-      typeof settings.trackingEnabled === 'boolean'
-    ) {
-      applySettings({
-        excludedSites: settings.excludedSites,
-        trackingEnabled: settings.trackingEnabled,
-      });
+    // The new value is right here — no need to re-read the whole store on
+    // every write (every heartbeat). Only the settings section is parsed.
+    const raw = (change.newValue as { settings?: unknown } | undefined)?.settings;
+    if (raw) {
+      applySettings(sanitizeSettings(raw));
+      lastBadge = null; // settings like showBadge may have changed
     } else {
       void refreshSettings();
     }
+  });
+
+  chrome.notifications.onClicked.addListener((id) => {
+    if (id.startsWith('tabah-')) void openDashboard();
   });
 
   // -------------------------------------------------------------------------
@@ -266,7 +339,7 @@ if (isExtensionContext()) {
         switch (message.type) {
           case 'flush': {
             await tracker.flush('event');
-            await notifyUnlocked();
+            await afterTransition();
             sendResponse({ ok: true });
             return;
           }

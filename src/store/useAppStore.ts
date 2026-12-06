@@ -26,6 +26,7 @@ import { aggregateDay, aggregateRange, trailingDayKeys, topDomain } from '../cor
 import { dayKey, dayStart, prevDayKey, seededRandom } from '../core/time';
 import { isExcluded, normalizeExclusionPattern } from '../core/urls';
 import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
+import { clampMinutes } from '../core/limits';
 import { levelProgress, type LevelProgress } from '../core/gamification/xp';
 import { CHALLENGE_MAP } from '../core/gamification/challenges';
 import { challengeDisplay } from '../core/gamification/engine';
@@ -95,6 +96,8 @@ interface AppStore extends AppSnapshot {
    * input is not a valid site.
    */
   forgetSite: (site: string) => Promise<PurgeResult | null>;
+  /** Set (minutes) or clear (null) a daily limit. False when the site is invalid. */
+  setSiteLimit: (site: string, minutes: number | null) => Promise<boolean>;
   removeExcludedSite: (site: string) => Promise<void>;
   resetUsage: () => Promise<void>;
   exportStats: () => Promise<OperationResult>;
@@ -328,6 +331,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     await get().refresh();
     return added;
+  },
+
+  async setSiteLimit(site, minutes) {
+    const pattern = normalizeExclusionPattern(site);
+    if (!pattern) return false;
+    const clamped = minutes === null ? null : clampMinutes(minutes);
+    await activeStore().mutate((data) => {
+      const next = { ...data.settings.siteLimits };
+      if (clamped === null) delete next[pattern];
+      else next[pattern] = clamped;
+      data.settings.siteLimits = next;
+    });
+    await get().refresh();
+    return true;
   },
 
   async forgetSite(site) {

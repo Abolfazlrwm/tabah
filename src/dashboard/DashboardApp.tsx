@@ -86,7 +86,8 @@ export default function DashboardApp() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-line/15 bg-bg/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 lg:pl-2">
-          <div className="flex items-center gap-3">
+          {/* The sidebar carries the brand on desktop; the header only needs it below lg. */}
+          <div className="flex items-center gap-3 lg:hidden">
             <span className="text-title font-extrabold tracking-tight">
               TABAH<span className="text-gradient">!</span>
             </span>
@@ -94,6 +95,9 @@ export default function DashboardApp() {
               your browser knows what you did today
             </span>
           </div>
+          <span className="hidden text-micro font-semibold text-muted lg:block">
+            {TABS.find((t) => t.id === tab)?.label}
+          </span>
           <div className="flex items-center gap-2">
             <Chip tone="primary">
               <Zap size={11} /> Level {snap.level.level} · {snap.profile.xp} XP

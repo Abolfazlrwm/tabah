@@ -62,6 +62,8 @@ if (!existsSync(manifestPath)) {
   for (const p of manifest.permissions ?? []) {
     if (!allowed.has(p)) fail(`unexpected permission: ${p}`);
   }
+  // Privacy promise: incognito browsing is never tracked.
+  if (manifest.incognito !== 'not_allowed') fail('manifest must set "incognito": "not_allowed"');
   if ((manifest.host_permissions ?? []).length > 0) {
     fail('host_permissions must be empty (privacy requirement)');
   }

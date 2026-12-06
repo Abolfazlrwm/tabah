@@ -17,7 +17,7 @@ import { DailyUsageBarChart, UsageDonut } from '../../components/charts';
 import { Mascot } from '../../components/Mascot';
 import { formatDuration, MS } from '../../core/time';
 import { domainDisplayName } from '../../core/urls';
-import { dailyRoast, type RoastContext } from '../../core/roast/engine';
+import { dailyRoast, domainRoast, type RoastContext } from '../../core/roast/engine';
 import { mascotState } from '../../core/mascot/state';
 
 export function OverviewTab() {
@@ -35,6 +35,7 @@ export function OverviewTab() {
   const hasData = total > 0 || (snap.last7.totalMs ?? 0) > 0;
 
   const roast = useMemo(() => dailyRoast(ctx), [ctx]);
+  const topRoast = useMemo(() => (top ? domainRoast(ctx, top.domain) : null), [ctx, top]);
 
   if (!hasData) {
     return (
@@ -140,6 +141,17 @@ export function OverviewTab() {
         <Card glass>
           <SectionTitle title="🔥 Roast of the day" hint="Generated from today's real numbers" />
           <p className="text-body leading-relaxed">{roast.text}</p>
+          {top && topRoast && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-tile border border-line/15 bg-surface-2/50 p-3">
+              <DomainFavicon domain={top.domain} size={22} />
+              <div className="min-w-0">
+                <p className="text-2xs font-semibold uppercase tracking-wider text-muted">
+                  About {domainDisplayName(top.domain)}
+                </p>
+                <p className="mt-1 text-micro leading-relaxed">{topRoast.text}</p>
+              </div>
+            </div>
+          )}
           <p className="text-2xs text-muted mt-3">
             Intensity:{' '}
             <span className="font-medium capitalize text-text">{snap.settings.roastIntensity}</span>{' '}

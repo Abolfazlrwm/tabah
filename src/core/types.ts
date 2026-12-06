@@ -107,6 +107,12 @@ export interface Settings {
   /** Notify when achievements unlock. */
   achievementNotifications: boolean;
   theme: Theme;
+  /** Show today's total on the toolbar icon. */
+  showBadge: boolean;
+  /** Keep time running while the active tab plays audio/video, even without input. */
+  countMedia: boolean;
+  /** Daily budgets in minutes, keyed by site pattern (same matching as exclusions). */
+  siteLimits: Record<string, number>;
 }
 
 export interface TrackingState {
@@ -127,6 +133,8 @@ export interface TrackingState {
    * Short-lived (pruned on every flush); absent in older persisted states.
    */
   recentCredits?: { domain: string; start: number; end: number }[];
+  /** Last moment the user was demonstrably present without input (media playback). */
+  lastPresenceAt?: number;
 }
 
 // ---------------------------------------------------------------------------

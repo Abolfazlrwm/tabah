@@ -4,6 +4,24 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-06
+
+### Added
+- Daily limits. Give a site a time budget in Settings; you get one notification per day when you pass it, and the popup shows your progress. Nothing is blocked.
+- Today's total on the toolbar icon (e.g. `2:05`), with the full time in its tooltip. Can be turned off in Settings.
+- Videos and calls count. When the active tab is playing sound, you stay "present" even without touching the mouse, so a 20-minute video is no longer cut off after one minute. When the video ends, tracking pauses from that moment rather than a minute earlier. Can be turned off in Settings; a locked screen always pauses.
+- Clicking a TABAH! notification opens the dashboard.
+
+### Changed
+- Site names read like products: `mail.google.com` is Gmail, `chat.openai.com` is ChatGPT, `news.ycombinator.com` is Hacker News. Unknown sites put the brand first ("Example Docs"), and internationalized domains are shown in their own script instead of `xn--…`.
+- The overview's roast card also comments on your top site; the desktop header no longer repeats the logo.
+- Charts respect the system's reduce-motion setting.
+- README rewritten (English and Persian); store listing corrected to match what the extension actually does.
+
+### Fixed
+- Incognito windows could be tracked if you allowed the extension there. The extension is now disallowed in incognito, and incognito tabs are ignored.
+
+
 ## [1.8.0] — 2026-12-06
 
 An engineering-audit release: tracking accuracy and data-integrity fixes found by reproducing real race conditions, a new privacy control, and a real-browser end-to-end gate. No schema change; existing data loads unchanged.

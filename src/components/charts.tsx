@@ -28,6 +28,14 @@ function cssVar(name: string): string {
 // Daily usage — bar chart over N days
 // ---------------------------------------------------------------------------
 
+/** Chart animations follow the OS "reduce motion" setting, like the rest of the UI. */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  );
+}
+
 export function DailyUsageBarChart({
   days,
   height = 220,
@@ -104,7 +112,12 @@ export function DailyUsageBarChart({
               );
             }}
           />
-          <Bar dataKey="hours" radius={[6, 6, 2, 2]} maxBarSize={34}>
+          <Bar
+            dataKey="hours"
+            radius={[6, 6, 2, 2]}
+            maxBarSize={34}
+            isAnimationActive={!prefersReducedMotion()}
+          >
             {data.map((d, i) => (
               <Cell
                 key={i}
@@ -156,6 +169,7 @@ export function UsageDonut({
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
+            isAnimationActive={!prefersReducedMotion()}
             data={data}
             dataKey="value"
             innerRadius={(size - thickness * 2) / 2.6}
@@ -268,6 +282,7 @@ export function WeekdayAverageChart({
             }}
           />
           <Bar
+            isAnimationActive={!prefersReducedMotion()}
             dataKey="hours"
             radius={[6, 6, 2, 2]}
             maxBarSize={34}

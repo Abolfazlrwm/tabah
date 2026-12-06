@@ -12,6 +12,8 @@
  *      runner jitter).
  *
  * Run: npm run smoke   (requires `npx playwright install chromium --no-shell`)
+ *      PW_CHANNEL=msedge npm run smoke   — use an installed Chromium-based
+ *      browser instead (e.g. where the Playwright download is unavailable).
  */
 import { chromium } from 'playwright';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -34,7 +36,7 @@ try {
   // MV3 extensions need the full Chromium build in new-headless mode — hence
   // channel 'chromium' (the headless *shell* cannot load extensions).
   context = await chromium.launchPersistentContext(userDataDir, {
-    channel: 'chromium',
+    channel: process.env.PW_CHANNEL || 'chromium',
     headless: true,
     args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
   });

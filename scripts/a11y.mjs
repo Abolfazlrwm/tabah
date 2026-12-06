@@ -6,12 +6,15 @@
  *   1. the popup (dark theme),
  *   2. the dashboard overview (dark theme),
  *   3. the dashboard overview flipped to the light theme (the same
- *      `theme-light` class the store's real toggle applies).
+ *      `theme-light` class the store's real toggle applies),
+ *   4. the Settings tab in both themes (forms, dialogs, live status text).
  *
  * Exits 1 on any critical/serious violation. Moderate/minor findings are
  * reported for triage but do not fail the run.
  *
  * Run: npm run a11y   (requires `npx playwright install chromium --no-shell`)
+ *      PW_CHANNEL=msedge npm run a11y   — use an installed Chromium-based
+ *      browser instead (e.g. where the Playwright download is unavailable).
  */
 import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
@@ -30,8 +33,14 @@ const userDataDir = mkdtempSync(join(tmpdir(), 'tabah-a11y-'));
 let context;
 try {
   context = await chromium.launchPersistentContext(userDataDir, {
-    channel: 'chromium',
+    channel: process.env.PW_CHANNEL || 'chromium',
     headless: true,
+    // The UI staggers fade/rise entrance animations (up to ~740ms). Auditing
+    // mid-animation measures half-transparent text and reports bogus contrast
+    // failures depending on machine speed. The app's CSS collapses every
+    // animation under prefers-reduced-motion, so emulating it makes the audit
+    // deterministic and measures the final, settled colors.
+    reducedMotion: 'reduce',
     args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
   });
 
@@ -40,9 +49,14 @@ try {
   if (!sw) throw new Error('no MV3 service worker — cannot audit');
   const extensionId = new URL(sw.url()).host;
 
-  async function audit(label, url, { light = false } = {}) {
+  async function audit(label, url, { light = false, tab = null } = {}) {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
+    if (tab) {
+      // Navigate like a user: the dashboard nav exposes each section by name.
+      await page.getByRole('button', { name: tab, exact: true }).first().click();
+      await page.waitForTimeout(150);
+    }
     if (light) {
       // flip the theme the same way the app's real toggle does (store → classList)
       await page.evaluate(() => document.documentElement.classList.add('theme-light'));
@@ -91,6 +105,11 @@ try {
   await audit('popup (dark)', `chrome-extension://${extensionId}/src/popup/index.html`);
   await audit('dashboard overview (dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`);
   await audit('dashboard overview (light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, { light: true });
+  await audit('dashboard settings (dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`, { tab: 'Settings' });
+  await audit('dashboard settings (light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
+    light: true,
+    tab: 'Settings',
+  });
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);
   process.exit(1);

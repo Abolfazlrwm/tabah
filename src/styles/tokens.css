@@ -23,7 +23,7 @@
   --c-accent: 223 122 86; /* #df7a56 terracotta coral */
   --c-success: 143 181 115; /* #8fb573 sage */
   --c-warning: 223 182 79; /* #dfb64f honey */
-  --c-danger: 201 86 74; /* #c9564a brick */
+  --c-danger: 233 138 124; /* #e98a7c terracotta — ≥4.6:1 as text on every dark surface and on its own 10–15% tint (WCAG AA) */
 
   /* readable text color on top of solid primary/accent fills */
   --c-on-primary: 32 22 12;
@@ -65,7 +65,7 @@
   --c-accent: 176 74 46; /* #b04a2e */
   --c-success: 92 122 62; /* #5c7a3e olive ink */
   --c-warning: 158 116 20; /* #9e7414 */
-  --c-danger: 176 68 56; /* #b04438 */
+  --c-danger: 163 63 52; /* #a33f34 brick — ≥4.6:1 as text on every light surface and on its own 10–15% tint (WCAG AA) */
 
   /* solid fills are dark clay in light mode → warm white text on top */
   --c-on-primary: 255 252 246;

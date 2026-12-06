@@ -68,6 +68,7 @@ A segment is the pair `(activeDomain, segmentStart)`. Three guards keep the numb
 | **Evidence window** | Credit is capped at `lastEventAt + grace` — the last moment the worker had *proof* of activity. System sleep, closed laptops and dead browsers never leak into stats. | `EVENT_GRACE_MS = 90_000` |
 | **Segment cap** | A single segment credits at most this much, bounding any missed-heartbeat pathology. | `SEGMENT_CAP_MS = 120_000` |
 | **Idle back-dating** | `chrome.idle` reports `idle` one detection interval after the last input. An idle transition credits nothing past `now − 60s` and retracts time already booked inside that window (a short, persisted `recentCredits` log). `locked` is not back-dated. | `IDLE_DETECTION_MS = 60_000` |
+| **Media counts as presence** | An audible active tab keeps an `idle` user present (setting `countMedia`); when media ends the moment is recorded as `lastPresenceAt`, and an idle pause is never back-dated before it. A locked screen always pauses. | — |
 | **Idle is sticky** | `chrome.idle` fires only on transitions, so every resync and heartbeat passes the current `chrome.idle.queryState()`; while the system is not `active`, tab events (autoplay, auto-refresh) cannot resume accrual. | — |
 
 Credit is computed as `min(now, lastEventAt + 90s) − segmentStart`, clamped to the cap, and only booked when tracking is enabled and the domain is not excluded. Time is then **split at local midnights** (`splitAcrossDays`), so an overnight session books each portion to its own day — the day key is a locale-independent `YYYY-MM-DD` local date.
@@ -168,7 +169,7 @@ CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scop
 
 ## Testing map
 
-The suite is 316 tests across 20 files (`tests/`), plus three real-browser scripts:
+The suite is 346 tests across 21 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
@@ -185,6 +186,7 @@ The suite is 316 tests across 20 files (`tests/`), plus three real-browser scrip
 | `transfer.test.ts` · `merge-import.test.ts` | Export bundles, validated import, merge consistency |
 | `privacy-and-store.test.ts` | Exclusion normalization, site purge, async store actions and failure paths |
 | `messages.test.ts` | Worker message validation |
+| `features-v19.test.ts` | Daily limits, toolbar badge format, media-aware presence |
 | `perf.test.ts` | Latency budgets on 400 days × 100 domains |
 | `ui.test.tsx` | Dashboard/popup rendering (jsdom + testing-library) |
 

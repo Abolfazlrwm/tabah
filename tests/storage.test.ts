@@ -162,8 +162,7 @@ describe('TabahStore round-trip (persistence)', () => {
       data.profile.xp = 500;
       data.settings.excludedSites = ['x.com'];
     });
-    const data = await store.load();
-    const reset = await store.resetUsage(data);
+    const reset = await store.resetUsage();
     expect(reset.days).toEqual({});
     expect(reset.profile.xp).toBe(0);
     expect(reset.settings.excludedSites).toEqual(['x.com']);

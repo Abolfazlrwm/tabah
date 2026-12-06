@@ -11,6 +11,14 @@
  *     hand-edited store degrades to defaults instead of crashing the tracker.
  *   - Writes are whole-object replacements (chrome.storage has no partial
  *     updates); the tracked surface is small enough that this is fine.
+ *   - Every read-modify-write runs under the `tabah:data` lock. The service
+ *     worker (heartbeat, tab events, messages) and the extension pages
+ *     (settings, import, reset) all write the same key concurrently; without
+ *     the lock, overlapping writers silently drop each other's changes. In the
+ *     browser the lock is a Web Lock — shared by every context of the
+ *     extension origin — with an in-process FIFO queue as the fallback.
+ *   - Mutation callbacks must not call back into the store (the lock is not
+ *     re-entrant); they receive the loaded data and edit it in place.
  */
 
 import {
@@ -279,6 +287,62 @@ export function pruneOldDays(
 // Storage access
 // ---------------------------------------------------------------------------
 
+/**
+ * Runs `task` while holding the named exclusive lock. Implementations must
+ * release the lock whether `task` resolves or rejects.
+ */
+export type LockFn = <T>(name: string, task: () => Promise<T>) => Promise<T>;
+
+const inProcessQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * FIFO lock within one JavaScript realm. Used where Web Locks are unavailable
+ * (unit tests, the static demo page). A failed task never wedges the queue.
+ */
+export const inProcessLock: LockFn = <T>(name: string, task: () => Promise<T>): Promise<T> => {
+  const previous = inProcessQueues.get(name) ?? Promise.resolve();
+  const run = previous.then(
+    () => task(),
+    () => task(),
+  );
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  inProcessQueues.set(name, tail);
+  void tail.then(() => {
+    if (inProcessQueues.get(name) === tail) inProcessQueues.delete(name);
+  });
+  return run;
+};
+
+interface WebLockManager {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Web Locks (`navigator.locks`) are shared by the service worker and every
+ * extension page of the same origin, so they serialize writers ACROSS
+ * contexts — exactly the popup/dashboard-vs-worker race. Falls back to the
+ * in-process queue where the API does not exist.
+ */
+export function defaultLock(): LockFn {
+  const locks = (globalThis as { navigator?: { locks?: WebLockManager } }).navigator?.locks;
+  if (locks && typeof locks.request === 'function') {
+    return <T>(name: string, task: () => Promise<T>) => locks.request<T>(name, task);
+  }
+  return inProcessLock;
+}
+
+export interface MutateOptions {
+  /**
+   * Tracking state to persist in the SAME storage write as the data. The
+   * tracker uses this so credited time and the advanced segment start can
+   * never be split by a worker termination (which would re-credit the window).
+   */
+  trackingState?: TrackingState;
+}
+
 export interface StorageLike {
   get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
@@ -293,6 +357,7 @@ export class TabahStore {
   constructor(
     private readonly storage: StorageLike,
     private readonly now: () => number = Date.now,
+    private readonly lock: LockFn = defaultLock(),
   ) {}
 
   async load(): Promise<TabahData> {
@@ -300,19 +365,37 @@ export class TabahStore {
     return migrateData(raw[DATA_KEY], this.now());
   }
 
+  /**
+   * Replace the stored document with `data`. Prefer {@link mutate}: a plain
+   * save of data loaded earlier overwrites anything written in between.
+   */
   async save(data: TabahData): Promise<void> {
+    await this.lock(DATA_KEY, () => this.write(data));
+  }
+
+  /**
+   * Transactional read-modify-write: load → `fn` edits in place → save, all
+   * under the data lock. If `fn` throws, nothing is written.
+   */
+  async mutate(
+    fn: (data: TabahData) => void | Promise<void>,
+    options: MutateOptions = {},
+  ): Promise<TabahData> {
+    return this.lock(DATA_KEY, async () => {
+      const data = await this.load();
+      await fn(data);
+      await this.write(data, options.trackingState);
+      return data;
+    });
+  }
+
+  private async write(data: TabahData, trackingState?: TrackingState): Promise<void> {
     data.version = SCHEMA_VERSION;
     data.meta.lastWriteAt = this.now();
     pruneOldDays(data.days, dayKey(this.now()));
-    await this.storage.set({ [DATA_KEY]: data });
-  }
-
-  /** Atomic read-modify-write with a mutation callback. */
-  async mutate(fn: (data: TabahData) => void | Promise<void>): Promise<TabahData> {
-    const data = await this.load();
-    await fn(data);
-    await this.save(data);
-    return data;
+    const items: Record<string, unknown> = { [DATA_KEY]: data };
+    if (trackingState) items[TRACKING_KEY] = trackingState;
+    await this.storage.set(items);
   }
 
   async loadTrackingState(): Promise<TrackingState | null> {
@@ -327,6 +410,8 @@ export class TabahStore {
       paused: bool(value.paused, false),
     };
     if (state.segmentStart <= 0) return null;
+    const recent = sanitizeRecentCredits(value.recentCredits);
+    if (recent.length > 0) state.recentCredits = recent;
     return state;
   }
 
@@ -338,14 +423,29 @@ export class TabahStore {
     await this.storage.remove(TRACKING_KEY);
   }
 
-  /** Wipe all usage data but keep settings. */
-  async resetUsage(data: TabahData): Promise<TabahData> {
-    data.days = {};
-    data.profile = defaultProfile();
-    await this.save(data);
+  /** Wipe all usage data (days, XP, streaks, achievements) but keep settings. */
+  async resetUsage(): Promise<TabahData> {
+    const data = await this.mutate((d) => {
+      d.days = {};
+      d.profile = defaultProfile();
+    });
     await this.clearTrackingState();
     return data;
   }
+}
+
+/** Defensive read of the tracker's retractable-credit log (see Tracker). */
+function sanitizeRecentCredits(raw: unknown): NonNullable<TrackingState['recentCredits']> {
+  if (!Array.isArray(raw)) return [];
+  const out: NonNullable<TrackingState['recentCredits']> = [];
+  for (const entry of raw.slice(0, 16)) {
+    if (!isRecord(entry) || typeof entry.domain !== 'string') continue;
+    const start = num(entry.start, -1);
+    const end = num(entry.end, -1);
+    if (start <= 0 || end <= start) continue;
+    out.push({ domain: entry.domain, start, end });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,19 +17,23 @@
  */
 
 import { createStore, type TabahStore } from '../core/storage';
-import { Tracker } from './tracker';
+import { IDLE_DETECTION_MS, Tracker } from './tracker';
 import { runGamification } from '../core/gamification/engine';
 import { achievementRoast } from '../core/roast/engine';
 import { extractDomain } from '../core/urls';
 import { isExtensionContext } from '../chrome/api';
-import type { AchievementDef, PopupQuery } from '../core/types';
-import { ACHIEVEMENTS } from '../core/gamification/achievements';
+import type { Settings } from '../core/types';
+import { ACHIEVEMENT_MAP } from '../core/gamification/achievements';
+import { parseWorkerMessage } from './messages';
 
 const HEARTBEAT_ALARM = 'tabah-heartbeat';
-const IDLE_DETECTION_SECONDS = 60;
+const HEARTBEAT_MINUTES = 0.5;
+const IDLE_DETECTION_SECONDS = Math.round(IDLE_DETECTION_MS / 1000);
 
 const store: TabahStore = isExtensionContext() ? createStore() : (undefined as never);
-const tracker = isExtensionContext() ? new Tracker(store) : (undefined as never);
+const tracker = isExtensionContext()
+  ? new Tracker(store, { idleThresholdMs: IDLE_DETECTION_MS })
+  : (undefined as never);
 
 if (isExtensionContext()) {
   tracker.setPostFlushHook((data, now) => runGamification(data, now).unlockedAchievements);
@@ -42,10 +46,30 @@ if (isExtensionContext()) {
 async function refreshSettings(): Promise<void> {
   if (!isExtensionContext()) return;
   const data = await store.load();
+  applySettings(data.settings);
+}
+
+function applySettings(settings: Pick<Settings, 'excludedSites' | 'trackingEnabled'>): void {
   tracker.setSettings({
-    excludedSites: data.settings.excludedSites,
-    trackingEnabled: data.settings.trackingEnabled,
+    excludedSites: settings.excludedSites,
+    trackingEnabled: settings.trackingEnabled,
   });
+}
+
+/**
+ * Alarms can be cleared across updates/restarts; Chrome gives no guarantee.
+ * Re-create the heartbeat whenever the worker boots and finds it missing,
+ * instead of trusting that onInstalled/onStartup already ran.
+ */
+async function ensureHeartbeat(): Promise<void> {
+  const existing = await chrome.alarms.get(HEARTBEAT_ALARM);
+  if (!existing) {
+    await chrome.alarms.create(HEARTBEAT_ALARM, {
+      periodInMinutes: HEARTBEAT_MINUTES,
+      delayInMinutes: HEARTBEAT_MINUTES,
+    });
+  }
+  await chrome.idle.setDetectionInterval(IDLE_DETECTION_SECONDS);
 }
 
 // ---------------------------------------------------------------------------
@@ -78,13 +102,9 @@ function scheduleResync(): void {
 async function resync(): Promise<void> {
   try {
     const domain = await resolveActiveDomain();
-    const state = await tracker.getTrackingState();
-    if (!state || state.paused || state.activeDomain !== domain) {
-      await tracker.setActive(domain);
-    } else {
-      // Same domain, still active — refresh the activity evidence only.
-      await tracker.flush('event');
-    }
+    // Switches segments on a domain change / resume; otherwise only refreshes
+    // the activity evidence. Atomic inside the tracker's transition queue.
+    await tracker.syncActive(domain);
     await notifyUnlocked();
   } catch (err) {
     console.error('[TABAH] resync failed', err);
@@ -96,20 +116,31 @@ async function notifyUnlocked(): Promise<void> {
   if (!isExtensionContext()) return;
   const data = await store.load();
   if (!data.settings.achievementNotifications) return;
-  for (const [id, state] of Object.entries(data.profile.achievements)) {
-    if (state.seen) continue;
-    const def = ACHIEVEMENTS.find((a: AchievementDef) => a.id === id);
+  const unseen = Object.entries(data.profile.achievements)
+    .filter(([, state]) => !state.seen)
+    .map(([id]) => id);
+  if (unseen.length === 0) return;
+  for (const id of unseen) {
+    const def = ACHIEVEMENT_MAP.get(id);
     await chrome.notifications.create(`tabah-ach-${id}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon128.png'),
       title: `🏆 ${def?.name ?? 'Achievement unlocked'}!`,
       message: achievementRoast(id),
     });
-    // `seen` is flipped by the UI celebration or lazily here after notifying.
-    await store.mutate((d) => {
-      const s = d.profile.achievements[id];
-      if (s) s.seen = true;
-    });
+  }
+  // `seen` is flipped by the UI celebration or lazily here after notifying —
+  // one transactional write for the whole batch.
+  await store.mutate((d) => markSeen(d.profile.achievements, unseen));
+}
+
+/** Flip `seen` on OWN achievement entries only (ids come from messages too). */
+function markSeen(achievements: Record<string, { seen: boolean }>, ids: string[]): void {
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(achievements, id)) {
+      const state = achievements[id];
+      if (state) state.seen = true;
+    }
   }
 }
 
@@ -118,11 +149,19 @@ async function notifyUnlocked(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 if (isExtensionContext()) {
+  // Every worker boot (not only install/startup) verifies the heartbeat and
+  // warms the settings cache, so a worker revived by any event is complete.
+  void Promise.all([ensureHeartbeat(), refreshSettings()]).catch((err) =>
+    console.error('[TABAH] boot checks failed', err),
+  );
+
   chrome.runtime.onInstalled.addListener((details) => {
     void (async () => {
-      const data = await store.load();
-      await store.save(data); // persists defaults on first install
-      await chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5, delayInMinutes: 0.5 });
+      await store.mutate(() => undefined); // persists defaults on first install / migrates on update
+      await chrome.alarms.create(HEARTBEAT_ALARM, {
+        periodInMinutes: HEARTBEAT_MINUTES,
+        delayInMinutes: HEARTBEAT_MINUTES,
+      });
       await chrome.idle.setDetectionInterval(IDLE_DETECTION_SECONDS);
       await refreshSettings();
       if (details.reason === 'install') {
@@ -137,8 +176,7 @@ if (isExtensionContext()) {
     void (async () => {
       await refreshSettings();
       await tracker.handleBrowserStartup();
-      await chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5, delayInMinutes: 0.5 });
-      await chrome.idle.setDetectionInterval(IDLE_DETECTION_SECONDS);
+      await ensureHeartbeat();
     })().catch((err) => console.error('[TABAH] onStartup failed', err));
   });
 
@@ -185,14 +223,38 @@ if (isExtensionContext()) {
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes['tabah:data']) void refreshSettings();
+    if (area !== 'local') return;
+    const change = changes['tabah:data'];
+    if (!change) return;
+    // The new value is right here — re-parsing the whole store on every write
+    // (every heartbeat) was pure overhead. Fall back to a load if malformed.
+    const settings = (change.newValue as { settings?: Partial<Settings> } | undefined)?.settings;
+    if (
+      settings &&
+      Array.isArray(settings.excludedSites) &&
+      typeof settings.trackingEnabled === 'boolean'
+    ) {
+      applySettings({
+        excludedSites: settings.excludedSites,
+        trackingEnabled: settings.trackingEnabled,
+      });
+    } else {
+      void refreshSettings();
+    }
   });
 
   // -------------------------------------------------------------------------
   // Messaging from popup / dashboard
   // -------------------------------------------------------------------------
 
-  chrome.runtime.onMessage.addListener((message: PopupQuery, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse) => {
+    // Only this extension's own pages may talk to the worker.
+    if (sender.id !== chrome.runtime.id) return false;
+    const message = parseWorkerMessage(raw);
+    if (!message) {
+      sendResponse({ ok: false, error: 'unknown message' });
+      return false;
+    }
     void (async () => {
       try {
         switch (message.type) {
@@ -203,10 +265,7 @@ if (isExtensionContext()) {
             return;
           }
           case 'achievementSeen': {
-            await store.mutate((data) => {
-              const s = data.profile.achievements[message.id];
-              if (s) s.seen = true;
-            });
+            await store.mutate((data) => markSeen(data.profile.achievements, [message.id]));
             sendResponse({ ok: true });
             return;
           }
@@ -216,8 +275,6 @@ if (isExtensionContext()) {
             sendResponse({ ok: true });
             return;
           }
-          default:
-            sendResponse({ ok: false, error: 'unknown message' });
         }
       } catch (err) {
         console.error('[TABAH] message handler failed', err);

@@ -7,12 +7,23 @@
  *   - Excluded domains (including `*.sub` wildcards) never produce stats.
  */
 
-const SPECIAL_SCHEMES = new Set(['chrome', 'chrome-extension', 'about', 'edge', 'brave', 'opera', 'devtools', 'view-source', 'file']);
+const SPECIAL_SCHEMES = new Set([
+  'chrome',
+  'chrome-extension',
+  'about',
+  'edge',
+  'brave',
+  'opera',
+  'devtools',
+  'view-source',
+  'file',
+]);
 
 /** Non-trackable destinations: new tab, chrome internals, extension pages, files. */
 export function isTrackableUrl(rawUrl: string | undefined | null): boolean {
   if (!rawUrl) return false;
-  if (rawUrl.startsWith('chrome://newtab') || rawUrl.startsWith('chrome://new-tab-page')) return false;
+  if (rawUrl.startsWith('chrome://newtab') || rawUrl.startsWith('chrome://new-tab-page'))
+    return false;
   const scheme = rawUrl.split(':')[0]?.toLowerCase() ?? '';
   if (SPECIAL_SCHEMES.has(scheme)) return false;
   return scheme === 'http' || scheme === 'https';
@@ -47,27 +58,27 @@ function stripWww(host: string): string {
 export function domainDisplayName(domain: string): string {
   const base = domain.split('.').slice(0, -1).join(' ') || domain;
   const known: Record<string, string> = {
-    'youtube': 'YouTube',
-    'github': 'GitHub',
+    youtube: 'YouTube',
+    github: 'GitHub',
     'stack overflow': 'Stack Overflow',
-    'linkedin': 'LinkedIn',
-    'instagram': 'Instagram',
-    'facebook': 'Facebook',
-    'twitter': 'X / Twitter',
-    'x': 'X / Twitter',
-    'reddit': 'Reddit',
-    'tiktok': 'TikTok',
-    'netflix': 'Netflix',
-    'twitch': 'Twitch',
-    'gmail': 'Gmail',
-    'whatsapp': 'WhatsApp',
-    'discord': 'Discord',
-    'spotify': 'Spotify',
-    'chatgpt': 'ChatGPT',
-    'openai': 'OpenAI',
-    'amazon': 'Amazon',
-    'notion': 'Notion',
-    'figma': 'Figma',
+    linkedin: 'LinkedIn',
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+    twitter: 'X / Twitter',
+    x: 'X / Twitter',
+    reddit: 'Reddit',
+    tiktok: 'TikTok',
+    netflix: 'Netflix',
+    twitch: 'Twitch',
+    gmail: 'Gmail',
+    whatsapp: 'WhatsApp',
+    discord: 'Discord',
+    spotify: 'Spotify',
+    chatgpt: 'ChatGPT',
+    openai: 'OpenAI',
+    amazon: 'Amazon',
+    notion: 'Notion',
+    figma: 'Figma',
     'amazon web services': 'AWS',
   };
   if (known[base]) return known[base];
@@ -106,8 +117,16 @@ export function isExcluded(domain: string | null, excludedSites: string[]): bool
 /** Colour used for letter avatars / charts when a favicon is unavailable. */
 export function domainColor(domain: string): string {
   const palette = [
-    '#c46d22', '#8fb573', '#4e988c', '#df7a56', '#dfb64f',
-    '#9c6b8e', '#6b8f71', '#c9a26b', '#a84e32', '#6a8ea8',
+    '#c46d22',
+    '#8fb573',
+    '#4e988c',
+    '#df7a56',
+    '#dfb64f',
+    '#9c6b8e',
+    '#6b8f71',
+    '#c9a26b',
+    '#a84e32',
+    '#6a8ea8',
   ];
   let h = 0;
   for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) >>> 0;

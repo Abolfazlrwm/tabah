@@ -30,7 +30,13 @@ import { CHALLENGE_MAP } from '../core/gamification/challenges';
 import { challengeDisplay } from '../core/gamification/engine';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
 import { formatDuration } from '../core/time';
-import { buildExportBundle, applyImport, buildImportPreview, exportFilename, sanitizeExportBundle } from '../core/transfer';
+import {
+  buildExportBundle,
+  applyImport,
+  buildImportPreview,
+  exportFilename,
+  sanitizeExportBundle,
+} from '../core/transfer';
 import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
 import { buildDemoData } from './demoData';
 
@@ -100,7 +106,13 @@ const demoStore: TabahStore = new TabahStore(
     async get(keys) {
       const data = getDemo();
       const out: Record<string, unknown> = {};
-      const wanted = Array.isArray(keys) ? keys : typeof keys === 'string' ? [keys] : keys ? Object.keys(keys) : [];
+      const wanted = Array.isArray(keys)
+        ? keys
+        : typeof keys === 'string'
+          ? [keys]
+          : keys
+            ? Object.keys(keys)
+            : [];
       for (const k of wanted) {
         if (k === 'tabah:data') out[k] = data;
       }
@@ -124,7 +136,9 @@ function activeStore(): TabahStore {
 // written by the background worker or other pages.
 function chromeLocalAdapter() {
   return {
-    async get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>> {
+    async get(
+      keys?: string | string[] | Record<string, unknown> | null,
+    ): Promise<Record<string, unknown>> {
       return chrome.storage.local.get(keys ?? null) as Promise<Record<string, unknown>>;
     },
     async set(items: Record<string, unknown>): Promise<void> {
@@ -144,12 +158,18 @@ function emptyAggregate(dateKey: string): DayAggregate {
   return { date: dateKey, totalMs: 0, visits: 0, domains: [] };
 }
 
-function deriveSnapshot(data: TabahData, now: number, trackingState: TrackingState | null): AppSnapshot {
+function deriveSnapshot(
+  data: TabahData,
+  now: number,
+  trackingState: TrackingState | null,
+): AppSnapshot {
   const todayKey = dayKey(now);
   const yesterdayKey = dayKey(now - MS.day);
   const todayStats = data.days[todayKey] ?? null;
   const today = todayStats ? aggregateDay(todayStats) : null;
-  const yesterday = data.days[yesterdayKey] ? aggregateDay(data.days[yesterdayKey] as DayStats) : null;
+  const yesterday = data.days[yesterdayKey]
+    ? aggregateDay(data.days[yesterdayKey] as DayStats)
+    : null;
   const last7 = aggregateRange(data.days, trailingDayKeys(todayKey, 7)[0] ?? todayKey, todayKey);
   const last30 = aggregateRange(data.days, trailingDayKeys(todayKey, 30)[0] ?? todayKey, todayKey);
 
@@ -158,20 +178,21 @@ function deriveSnapshot(data: TabahData, now: number, trackingState: TrackingSta
   );
 
   const yesterdayStats = data.days[yesterdayKey] ?? null;
-  const challenges = data.profile.challenges.date === todayKey
-    ? data.profile.challenges.items.map((item) => {
-        const def = CHALLENGE_MAP.get(item.id);
-        const target = def?.target(yesterdayStats) ?? 0;
-        return {
-          id: item.id,
-          title: def ? challengeDisplay(def, target, formatDuration) : item.id,
-          description: def?.description ?? '',
-          status: item.status,
-          target,
-          unit: def?.unit ?? ('ms' as const),
-        };
-      })
-    : [];
+  const challenges =
+    data.profile.challenges.date === todayKey
+      ? data.profile.challenges.items.map((item) => {
+          const def = CHALLENGE_MAP.get(item.id);
+          const target = def?.target(yesterdayStats) ?? 0;
+          return {
+            id: item.id,
+            title: def ? challengeDisplay(def, target, formatDuration) : item.id,
+            description: def?.description ?? '',
+            status: item.status,
+            target,
+            unit: def?.unit ?? ('ms' as const),
+          };
+        })
+      : [];
 
   const achievements: AchievementView[] = ACHIEVEMENTS.map((def) => {
     const state = data.profile.achievements[def.id];
@@ -359,16 +380,29 @@ export function effectiveNow(snapshot: AppSnapshot): number {
 }
 
 /** Build the roast/mascot context from the current snapshot. */
-export function roastContext(
-  snapshot: AppSnapshot,
-): { today: DayStats | null; yesterday: DayStats | null; week: PeriodAggregate; now: number } & Record<string, unknown> {
+export function roastContext(snapshot: AppSnapshot): {
+  today: DayStats | null;
+  yesterday: DayStats | null;
+  week: PeriodAggregate;
+  now: number;
+} & Record<string, unknown> {
   const todayKey = dayKey(snapshot.now);
   const yesterdayKey = dayKey(snapshot.now - MS.day);
   const today = snapshot.today
-    ? ({ date: todayKey, totalMs: snapshot.today.totalMs, visitCount: snapshot.today.visits, byDomain: domainMapFromAggregate(snapshot.today) } as DayStats)
+    ? ({
+        date: todayKey,
+        totalMs: snapshot.today.totalMs,
+        visitCount: snapshot.today.visits,
+        byDomain: domainMapFromAggregate(snapshot.today),
+      } as DayStats)
     : null;
   const yesterday = snapshot.yesterday
-    ? ({ date: yesterdayKey, totalMs: snapshot.yesterday.totalMs, visitCount: snapshot.yesterday.visits, byDomain: domainMapFromAggregate(snapshot.yesterday) } as DayStats)
+    ? ({
+        date: yesterdayKey,
+        totalMs: snapshot.yesterday.totalMs,
+        visitCount: snapshot.yesterday.visits,
+        byDomain: domainMapFromAggregate(snapshot.yesterday),
+      } as DayStats)
     : null;
   return {
     today,

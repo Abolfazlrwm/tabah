@@ -64,7 +64,9 @@ export function SettingsTab() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
         <h1 className="text-head font-semibold tracking-tight">Settings</h1>
-        <p className="text-2xs text-muted mt-0.5">Everything is stored locally in your browser profile. Nothing leaves your machine.</p>
+        <p className="text-2xs text-muted mt-0.5">
+          Everything is stored locally in your browser profile. Nothing leaves your machine.
+        </p>
       </div>
 
       {/* Tracking */}
@@ -88,7 +90,10 @@ export function SettingsTab() {
 
       {/* Exclusions */}
       <Card>
-        <SectionTitle title="Excluded websites" hint="Excluded sites get zero stats, zero roasts, zero memories." />
+        <SectionTitle
+          title="Excluded websites"
+          hint="Excluded sites get zero stats, zero roasts, zero memories."
+        />
         <div className="flex gap-2">
           <input
             type="text"
@@ -111,7 +116,9 @@ export function SettingsTab() {
         {siteError && <p className="text-2xs text-danger mt-2">{siteError}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {snap.settings.excludedSites.length === 0 ? (
-            <p className="text-2xs text-muted">No exclusions — every trackable site counts right now.</p>
+            <p className="text-2xs text-muted">
+              No exclusions — every trackable site counts right now.
+            </p>
           ) : (
             snap.settings.excludedSites.map((site) => (
               <Chip key={site} tone="danger" onRemove={() => void snap.removeExcludedSite(site)}>
@@ -121,7 +128,8 @@ export function SettingsTab() {
           )}
         </div>
         <p className="text-2xs text-muted mt-3">
-          Excluding a domain also blocks its subdomains. Exclusions apply retroactively to future tracking only — past stats stay put.
+          Excluding a domain also blocks its subdomains. Exclusions apply retroactively to future
+          tracking only — past stats stay put.
         </p>
       </Card>
 
@@ -151,7 +159,9 @@ export function SettingsTab() {
             </button>
           ))}
         </div>
-        <p className="text-2xs text-muted mt-3">Roasts are generated from your real numbers only — never fake statistics.</p>
+        <p className="text-2xs text-muted mt-3">
+          Roasts are generated from your real numbers only — never fake statistics.
+        </p>
       </Card>
 
       {/* Appearance */}
@@ -214,7 +224,8 @@ export function SettingsTab() {
               <>
                 <ul className="mt-2 space-y-1 text-2xs text-muted">
                   <li>
-                    <span className="font-medium text-text">{importPreview.dayCount}</span> day(s) of usage
+                    <span className="font-medium text-text">{importPreview.dayCount}</span> day(s)
+                    of usage
                     {importPreview.daySpan && (
                       <>
                         {' '}
@@ -258,7 +269,8 @@ export function SettingsTab() {
                 {importMode === 'replace' && (
                   <p className="mt-2 flex items-start gap-1.5 text-2xs text-warning">
                     <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                    Replace mode overwrites your current days, XP and achievements. This cannot be undone.
+                    Replace mode overwrites your current days, XP and achievements. This cannot be
+                    undone.
                   </p>
                 )}
               </>
@@ -269,7 +281,9 @@ export function SettingsTab() {
         )}
 
         {importMessage && (
-          <p className={`mt-3 text-2xs ${importMessage.ok ? 'text-success' : 'text-danger'}`}>{importMessage.text}</p>
+          <p className={`mt-3 text-2xs ${importMessage.ok ? 'text-success' : 'text-danger'}`}>
+            {importMessage.text}
+          </p>
         )}
 
         <ConfirmDialog
@@ -282,7 +296,10 @@ export function SettingsTab() {
           onConfirm={() => {
             void snap.resetUsage();
             setConfirmReset(false);
-            setImportMessage({ ok: true, text: 'All usage data wiped. A fresh start, clean slate, zero sins.' });
+            setImportMessage({
+              ok: true,
+              text: 'All usage data wiped. A fresh start, clean slate, zero sins.',
+            });
           }}
         />
       </Card>
@@ -294,39 +311,64 @@ export function SettingsTab() {
           <div className="flex items-start gap-2.5">
             <Eye size={15} className="mt-0.5 shrink-0 text-primary-soft" />
             <p>
-              <span className="font-semibold">Tracked:</span> which <span className="font-semibold">hostname</span> is open in the active
-              tab of the focused Chrome window, for how long, and how many times you switched to it. That is the entire dataset.
+              <span className="font-semibold">Tracked:</span> which{' '}
+              <span className="font-semibold">hostname</span> is open in the active tab of the
+              focused Chrome window, for how long, and how many times you switched to it. That is
+              the entire dataset.
             </p>
           </div>
           <div className="flex items-start gap-2.5">
             <ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />
             <p>
-              <span className="font-semibold">Never tracked:</span> page content, URLs' paths or query strings, passwords, form data,
-              incognito windows, or anything you type. Full URLs are discarded immediately after the hostname is extracted.
+              <span className="font-semibold">Never tracked:</span> page content, URLs' paths or
+              query strings, passwords, form data, incognito windows, or anything you type. Full
+              URLs are discarded immediately after the hostname is extracted.
             </p>
           </div>
           <div className="flex items-start gap-2.5">
             <Info size={15} className="mt-0.5 shrink-0 text-warning" />
             <p>
-              <span className="font-semibold">Storage:</span> everything lives in your browser's local profile storage
-              (<code className="rounded bg-surface-2 px-1">chrome.storage.local</code>). No server, no account, no analytics service,
-              no third-party requests — the extension works fully offline.
+              <span className="font-semibold">Storage:</span> everything lives in your browser's
+              local profile storage (
+              <code className="rounded bg-surface-2 px-1">chrome.storage.local</code>). No server,
+              no account, no analytics service, no third-party requests — the extension works fully
+              offline.
             </p>
           </div>
           <div className="rounded-tile border border-line/20 bg-surface-2/50 p-3">
-            <p className="text-2xs font-semibold uppercase tracking-wider text-muted">Why each permission exists</p>
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted">
+              Why each permission exists
+            </p>
             <ul className="mt-2 space-y-1.5 text-2xs text-muted">
-              <li><code className="text-text">tabs</code> — read the active tab's URL to know the hostname; never its content.</li>
-              <li><code className="text-text">storage</code> — keep your stats and settings on this device only.</li>
-              <li><code className="text-text">alarms</code> — periodic 30s heartbeat so suspended time is accounted correctly.</li>
-              <li><code className="text-text">idle</code> — pause tracking when you're away or the machine is locked.</li>
-              <li><code className="text-text">favicon</code> — show site icons from Chrome's local cache.</li>
-              <li><code className="text-text">notifications</code> — achievement toasts (can be turned off above).</li>
+              <li>
+                <code className="text-text">tabs</code> — read the active tab's URL to know the
+                hostname; never its content.
+              </li>
+              <li>
+                <code className="text-text">storage</code> — keep your stats and settings on this
+                device only.
+              </li>
+              <li>
+                <code className="text-text">alarms</code> — periodic 30s heartbeat so suspended time
+                is accounted correctly.
+              </li>
+              <li>
+                <code className="text-text">idle</code> — pause tracking when you're away or the
+                machine is locked.
+              </li>
+              <li>
+                <code className="text-text">favicon</code> — show site icons from Chrome's local
+                cache.
+              </li>
+              <li>
+                <code className="text-text">notifications</code> — achievement toasts (can be turned
+                off above).
+              </li>
             </ul>
           </div>
           <p className="text-2xs text-muted">
-            Time only accrues while Chrome is focused and you are active; switching apps, locking the screen or going idle pauses
-            the clock automatically.
+            Time only accrues while Chrome is focused and you are active; switching apps, locking
+            the screen or going idle pauses the clock automatically.
           </p>
         </div>
       </Card>

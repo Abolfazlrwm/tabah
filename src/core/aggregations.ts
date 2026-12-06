@@ -16,7 +16,12 @@ export function aggregateDay(day: DayStats): DayAggregate {
   const domains = Object.values(day.byDomain)
     .filter((d) => d.ms > 0 || d.visits > 0)
     .sort((a, b) => b.ms - a.ms)
-    .map((d) => ({ domain: d.domain, ms: d.ms, visits: d.visits, share: day.totalMs > 0 ? d.ms / day.totalMs : 0 }));
+    .map((d) => ({
+      domain: d.domain,
+      ms: d.ms,
+      visits: d.visits,
+      share: day.totalMs > 0 ? d.ms / day.totalMs : 0,
+    }));
   return { date: day.date, totalMs: day.totalMs, visits: day.visitCount, domains };
 }
 
@@ -34,12 +39,21 @@ export function mergeDomains(days: DomainSource[]): DomainUsage[] {
     }
   }
   return [...acc.entries()]
-    .map(([domain, v]) => ({ domain, ms: v.ms, visits: v.visits, share: total > 0 ? v.ms / total : 0 }))
+    .map(([domain, v]) => ({
+      domain,
+      ms: v.ms,
+      visits: v.visits,
+      share: total > 0 ? v.ms / total : 0,
+    }))
     .sort((a, b) => b.ms - a.ms);
 }
 
 /** Aggregate an inclusive range of day keys `[fromKey, toKey]` (local days). */
-export function aggregateRange(days: Record<string, DayStats>, fromKey: string, toKey: string): PeriodAggregate {
+export function aggregateRange(
+  days: Record<string, DayStats>,
+  fromKey: string,
+  toKey: string,
+): PeriodAggregate {
   const selected: DayStats[] = [];
   let cursor = dayStart(fromKey);
   const end = dayStart(toKey);
@@ -74,7 +88,11 @@ export function trailingDayKeys(todayKey: string, n: number): string[] {
 }
 
 /** Aggregate the last `n` local days ending today. */
-export function aggregateLastDays(days: Record<string, DayStats>, todayKey: string, n: number): PeriodAggregate {
+export function aggregateLastDays(
+  days: Record<string, DayStats>,
+  todayKey: string,
+  n: number,
+): PeriodAggregate {
   return aggregateRange(days, trailingDayKeys(todayKey, n)[0] ?? todayKey, todayKey);
 }
 
@@ -94,5 +112,10 @@ export function topDomain(day: DayStats | null | undefined): DomainUsage | null 
   const list = Object.values(day.byDomain).sort((a, b) => b.ms - a.ms);
   const top = list[0];
   if (!top || top.ms <= 0) return null;
-  return { domain: top.domain, ms: top.ms, visits: top.visits, share: day.totalMs > 0 ? top.ms / day.totalMs : 0 };
+  return {
+    domain: top.domain,
+    ms: top.ms,
+    visits: top.visits,
+    share: day.totalMs > 0 ? top.ms / day.totalMs : 0,
+  };
 }

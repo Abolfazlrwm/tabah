@@ -57,87 +57,170 @@ type Face = 'eyes' | 'mouth' | 'extra';
 const FACES: Record<MascotMood, Record<Face, Pixel[]>> = {
   idle: {
     eyes: [
-      { x: 4, y: 6, c: 'w' }, { x: 5, y: 6, c: 'w' }, { x: 4, y: 7, c: 'w' }, { x: 5, y: 7, c: 'w' },
-      { x: 10, y: 6, c: 'w' }, { x: 11, y: 6, c: 'w' }, { x: 10, y: 7, c: 'w' }, { x: 11, y: 7, c: 'w' },
-      { x: 5, y: 7, c: 'k' }, { x: 10, y: 7, c: 'k' },
+      { x: 4, y: 6, c: 'w' },
+      { x: 5, y: 6, c: 'w' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'w' },
+      { x: 10, y: 6, c: 'w' },
+      { x: 11, y: 6, c: 'w' },
+      { x: 10, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'k' },
+      { x: 10, y: 7, c: 'k' },
     ],
-    mouth: [{ x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' }],
+    mouth: [
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
+    ],
     extra: [],
   },
   happy: {
     eyes: [
-      { x: 4, y: 7, c: 'w' }, { x: 5, y: 6, c: 'w' }, { x: 3, y: 7, c: 'w' },
-      { x: 11, y: 7, c: 'w' }, { x: 10, y: 6, c: 'w' }, { x: 12, y: 7, c: 'w' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 6, c: 'w' },
+      { x: 3, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 10, y: 6, c: 'w' },
+      { x: 12, y: 7, c: 'w' },
     ],
-    mouth: [{ x: 7, y: 9, c: 'm' }, { x: 8, y: 9, c: 'm' }, { x: 6, y: 10, c: 'm' }, { x: 9, y: 10, c: 'm' }],
-    extra: [{ x: 3, y: 9, c: 'p' }, { x: 12, y: 9, c: 'p' }],
+    mouth: [
+      { x: 7, y: 9, c: 'm' },
+      { x: 8, y: 9, c: 'm' },
+      { x: 6, y: 10, c: 'm' },
+      { x: 9, y: 10, c: 'm' },
+    ],
+    extra: [
+      { x: 3, y: 9, c: 'p' },
+      { x: 12, y: 9, c: 'p' },
+    ],
   },
   neutral: {
     eyes: [
-      { x: 4, y: 6, c: 'w' }, { x: 5, y: 6, c: 'w' }, { x: 4, y: 7, c: 'w' }, { x: 5, y: 7, c: 'w' },
-      { x: 10, y: 6, c: 'w' }, { x: 11, y: 6, c: 'w' }, { x: 10, y: 7, c: 'w' }, { x: 11, y: 7, c: 'w' },
-      { x: 5, y: 7, c: 'k' }, { x: 11, y: 7, c: 'k' },
+      { x: 4, y: 6, c: 'w' },
+      { x: 5, y: 6, c: 'w' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'w' },
+      { x: 10, y: 6, c: 'w' },
+      { x: 11, y: 6, c: 'w' },
+      { x: 10, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'k' },
+      { x: 11, y: 7, c: 'k' },
     ],
-    mouth: [{ x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' }],
+    mouth: [
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
+    ],
     extra: [],
   },
   judging: {
     eyes: [
-      { x: 4, y: 6, c: 'k' }, { x: 5, y: 6, c: 'k' },
-      { x: 10, y: 6, c: 'k' }, { x: 11, y: 6, c: 'k' },
+      { x: 4, y: 6, c: 'k' },
+      { x: 5, y: 6, c: 'k' },
+      { x: 10, y: 6, c: 'k' },
+      { x: 11, y: 6, c: 'k' },
     ],
-    mouth: [{ x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' }, { x: 6, y: 10, c: 'm' }, { x: 9, y: 10, c: 'm' }],
-    extra: [{ x: 3, y: 5, c: 'k' }, { x: 12, y: 5, c: 'k' }],
+    mouth: [
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
+      { x: 6, y: 10, c: 'm' },
+      { x: 9, y: 10, c: 'm' },
+    ],
+    extra: [
+      { x: 3, y: 5, c: 'k' },
+      { x: 12, y: 5, c: 'k' },
+    ],
   },
   shocked: {
     eyes: [
-      { x: 3, y: 6, c: 'w' }, { x: 4, y: 6, c: 'w' }, { x: 5, y: 6, c: 'w' },
-      { x: 3, y: 7, c: 'w' }, { x: 4, y: 7, c: 'w' }, { x: 5, y: 7, c: 'w' },
-      { x: 3, y: 8, c: 'w' }, { x: 4, y: 8, c: 'w' }, { x: 5, y: 8, c: 'w' },
-      { x: 10, y: 6, c: 'w' }, { x: 11, y: 6, c: 'w' }, { x: 12, y: 6, c: 'w' },
-      { x: 10, y: 7, c: 'w' }, { x: 11, y: 7, c: 'w' }, { x: 12, y: 7, c: 'w' },
-      { x: 10, y: 8, c: 'w' }, { x: 11, y: 8, c: 'w' }, { x: 12, y: 8, c: 'w' },
-      { x: 4, y: 7, c: 'k' }, { x: 11, y: 7, c: 'k' },
+      { x: 3, y: 6, c: 'w' },
+      { x: 4, y: 6, c: 'w' },
+      { x: 5, y: 6, c: 'w' },
+      { x: 3, y: 7, c: 'w' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'w' },
+      { x: 3, y: 8, c: 'w' },
+      { x: 4, y: 8, c: 'w' },
+      { x: 5, y: 8, c: 'w' },
+      { x: 10, y: 6, c: 'w' },
+      { x: 11, y: 6, c: 'w' },
+      { x: 12, y: 6, c: 'w' },
+      { x: 10, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 12, y: 7, c: 'w' },
+      { x: 10, y: 8, c: 'w' },
+      { x: 11, y: 8, c: 'w' },
+      { x: 12, y: 8, c: 'w' },
+      { x: 4, y: 7, c: 'k' },
+      { x: 11, y: 7, c: 'k' },
     ],
     mouth: [
-      { x: 7, y: 9, c: 'm' }, { x: 8, y: 9, c: 'm' },
-      { x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' },
+      { x: 7, y: 9, c: 'm' },
+      { x: 8, y: 9, c: 'm' },
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
     ],
     extra: [],
   },
   sleepy: {
     eyes: [
-      { x: 4, y: 7, c: 'k' }, { x: 5, y: 7, c: 'k' },
-      { x: 10, y: 7, c: 'k' }, { x: 11, y: 7, c: 'k' },
+      { x: 4, y: 7, c: 'k' },
+      { x: 5, y: 7, c: 'k' },
+      { x: 10, y: 7, c: 'k' },
+      { x: 11, y: 7, c: 'k' },
     ],
-    mouth: [{ x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' }],
+    mouth: [
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
+    ],
     extra: [
-      { x: 13, y: 3, c: 'z' }, { x: 14, y: 2, c: 'z' },
-      { x: 13, y: 1, c: 'z' }, { x: 14, y: 0, c: 'z' },
+      { x: 13, y: 3, c: 'z' },
+      { x: 14, y: 2, c: 'z' },
+      { x: 13, y: 1, c: 'z' },
+      { x: 14, y: 0, c: 'z' },
     ],
   },
   celebrate: {
     eyes: [
-      { x: 4, y: 7, c: 'w' }, { x: 5, y: 6, c: 'w' }, { x: 3, y: 7, c: 'w' },
-      { x: 11, y: 7, c: 'w' }, { x: 10, y: 6, c: 'w' }, { x: 12, y: 7, c: 'w' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 6, c: 'w' },
+      { x: 3, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 10, y: 6, c: 'w' },
+      { x: 12, y: 7, c: 'w' },
     ],
     mouth: [
-      { x: 6, y: 9, c: 'm' }, { x: 7, y: 10, c: 'm' }, { x: 8, y: 10, c: 'm' }, { x: 9, y: 9, c: 'm' },
-      { x: 7, y: 9, c: 'w' }, { x: 8, y: 9, c: 'w' },
+      { x: 6, y: 9, c: 'm' },
+      { x: 7, y: 10, c: 'm' },
+      { x: 8, y: 10, c: 'm' },
+      { x: 9, y: 9, c: 'm' },
+      { x: 7, y: 9, c: 'w' },
+      { x: 8, y: 9, c: 'w' },
     ],
     extra: [
-      { x: 1, y: 4, c: 's' }, { x: 14, y: 4, c: 's' },
-      { x: 0, y: 7, c: 's' }, { x: 15, y: 7, c: 's' },
-      { x: 2, y: 1, c: 's' }, { x: 13, y: 1, c: 's' },
+      { x: 1, y: 4, c: 's' },
+      { x: 14, y: 4, c: 's' },
+      { x: 0, y: 7, c: 's' },
+      { x: 15, y: 7, c: 's' },
+      { x: 2, y: 1, c: 's' },
+      { x: 13, y: 1, c: 's' },
     ],
   },
   sad: {
     eyes: [
-      { x: 4, y: 7, c: 'w' }, { x: 5, y: 7, c: 'w' },
-      { x: 10, y: 7, c: 'w' }, { x: 11, y: 7, c: 'w' },
-      { x: 4, y: 8, c: 'k' }, { x: 11, y: 8, c: 'k' },
+      { x: 4, y: 7, c: 'w' },
+      { x: 5, y: 7, c: 'w' },
+      { x: 10, y: 7, c: 'w' },
+      { x: 11, y: 7, c: 'w' },
+      { x: 4, y: 8, c: 'k' },
+      { x: 11, y: 8, c: 'k' },
     ],
-    mouth: [{ x: 6, y: 10, c: 'm' }, { x: 9, y: 10, c: 'm' }, { x: 7, y: 9, c: 'm' }, { x: 8, y: 9, c: 'm' }],
+    mouth: [
+      { x: 6, y: 10, c: 'm' },
+      { x: 9, y: 10, c: 'm' },
+      { x: 7, y: 9, c: 'm' },
+      { x: 8, y: 9, c: 'm' },
+    ],
     extra: [],
   },
 };
@@ -191,7 +274,10 @@ export function Mascot({
   }
 
   return (
-    <div className={`inline-block ${animated ? 'animate-bounce-soft' : ''} ${className}`} style={{ width: size, height: size }}>
+    <div
+      className={`inline-block ${animated ? 'animate-bounce-soft' : ''} ${className}`}
+      style={{ width: size, height: size }}
+    >
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         width={size}
@@ -202,7 +288,15 @@ export function Mascot({
       >
         {rects.map((r, i) =>
           r.eye && animated ? (
-            <rect key={i} x={r.x} y={r.y} width={1} height={1} fill={PALETTE[r.c] ?? r.c} className="tabah-eye" />
+            <rect
+              key={i}
+              x={r.x}
+              y={r.y}
+              width={1}
+              height={1}
+              fill={PALETTE[r.c] ?? r.c}
+              className="tabah-eye"
+            />
           ) : (
             <rect key={i} x={r.x} y={r.y} width={1} height={1} fill={PALETTE[r.c] ?? r.c} />
           ),

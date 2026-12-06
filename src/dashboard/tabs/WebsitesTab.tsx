@@ -17,7 +17,10 @@ export function WebsitesTab() {
   const [period, setPeriod] = useState<Period>('daily');
   const [roastedDomain, setRoastedDomain] = useState<string | null>(null);
 
-  const ctx = useMemo(() => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext, [snap]);
+  const ctx = useMemo(
+    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
+    [snap],
+  );
 
   const ranking = useMemo(() => {
     if (period === 'daily') return snap.today?.domains ?? [];
@@ -37,7 +40,9 @@ export function WebsitesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-head font-semibold tracking-tight">Website rankings</h1>
-          <p className="text-2xs text-muted mt-0.5">Sorted by real tracked time. Click a site for a personal roast.</p>
+          <p className="text-2xs text-muted mt-0.5">
+            Sorted by real tracked time. Click a site for a personal roast.
+          </p>
         </div>
         <Tabs
           tabs={[
@@ -78,12 +83,18 @@ export function WebsitesTab() {
                   onClick={() => setRoastedDomain(d.domain)}
                   className="flex w-full items-center gap-3 rounded-tile px-3 py-3 text-left transition-colors hover:bg-surface-2/60"
                 >
-                  <span className="w-6 shrink-0 text-center text-2xs font-bold text-muted tabular-nums">{i + 1}</span>
+                  <span className="w-6 shrink-0 text-center text-2xs font-bold text-muted tabular-nums">
+                    {i + 1}
+                  </span>
                   <DomainFavicon domain={d.domain} size={30} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="truncate text-micro font-semibold">{domainDisplayName(d.domain)}</span>
-                      <span className="text-micro font-semibold tabular-nums">{formatDuration(d.ms)}</span>
+                      <span className="truncate text-micro font-semibold">
+                        {domainDisplayName(d.domain)}
+                      </span>
+                      <span className="text-micro font-semibold tabular-nums">
+                        {formatDuration(d.ms)}
+                      </span>
                     </div>
                     <ProgressBar
                       value={d.ms / maxMs}
@@ -92,7 +103,9 @@ export function WebsitesTab() {
                       color={i === 0 ? undefined : 'rgb(var(--c-primary) / 0.55)'}
                     />
                     <div className="mt-1 flex items-center gap-2 text-2xs text-muted">
-                      <span>{totalMs > 0 ? Math.round((d.ms / totalMs) * 100) : 0}% of {period} usage</span>
+                      <span>
+                        {totalMs > 0 ? Math.round((d.ms / totalMs) * 100) : 0}% of {period} usage
+                      </span>
                       <span aria-hidden>·</span>
                       <span>{d.visits} visits</span>
                     </div>
@@ -103,7 +116,8 @@ export function WebsitesTab() {
           </ol>
           <div className="flex items-center justify-between border-t border-line/10 px-3 py-2.5 text-2xs text-muted">
             <span className="inline-flex items-center gap-1.5">
-              <ListOrdered size={12} /> {ranking.length} site{ranking.length === 1 ? '' : 's'} tracked
+              <ListOrdered size={12} /> {ranking.length} site{ranking.length === 1 ? '' : 's'}{' '}
+              tracked
             </span>
             <span className="tabular-nums">Total: {formatDuration(totalMs)}</span>
           </div>

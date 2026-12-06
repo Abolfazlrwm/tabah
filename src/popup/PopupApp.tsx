@@ -32,7 +32,11 @@ function MiniWeekBars({ days }: { days: { date: string; totalMs: number }[] }) {
         const isToday = i === days.length - 1;
         const h = Math.max(4, Math.round((d.totalMs / max) * 100));
         return (
-          <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${formatDuration(d.totalMs)}`}>
+          <div
+            key={d.date}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            title={`${d.date}: ${formatDuration(d.totalMs)}`}
+          >
             <div
               className="w-full rounded-t-[3px] transition-all duration-slow opacity-80 hover:opacity-100"
               style={{
@@ -64,8 +68,14 @@ export default function PopupApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ctx = useMemo(() => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext, [snap]);
-  const { mood, line } = useMemo(() => mascotState(ctx, snap.settings.roastIntensity), [ctx, snap.settings.roastIntensity]);
+  const ctx = useMemo(
+    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
+    [snap],
+  );
+  const { mood, line } = useMemo(
+    () => mascotState(ctx, snap.settings.roastIntensity),
+    [ctx, snap.settings.roastIntensity],
+  );
 
   const roastText = useMemo(() => {
     if (roastMode === 'daily') return dailyRoast(ctx).text;
@@ -87,7 +97,10 @@ export default function PopupApp() {
   const total = snap.today?.totalMs ?? 0;
   const yesterdayMs = snap.yesterday?.totalMs ?? 0;
   const delta = total - yesterdayMs;
-  const deltaLabel = yesterdayMs > 0 ? `${delta >= 0 ? '+' : ''}${formatDuration(Math.abs(delta))} vs yesterday` : undefined;
+  const deltaLabel =
+    yesterdayMs > 0
+      ? `${delta >= 0 ? '+' : ''}${formatDuration(Math.abs(delta))} vs yesterday`
+      : undefined;
   const deltaTone = delta < 0 ? 'positive' : delta > 0 ? 'negative' : 'neutral';
   const top3 = (snap.today?.domains ?? []).slice(0, 3);
   const maxMs = top3[0]?.ms ?? 1;
@@ -124,16 +137,21 @@ export default function PopupApp() {
             <Mascot mood={mood} size={56} />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-hero font-extrabold tabular-nums tracking-tight">{formatDuration(total)}</span>
+                <span className="text-hero font-extrabold tabular-nums tracking-tight">
+                  {formatDuration(total)}
+                </span>
                 <span className="text-2xs text-muted">today</span>
               </div>
               {deltaLabel && (
-                <div className={`text-2xs font-medium ${deltaTone === 'positive' ? 'text-success' : 'text-danger'}`}>
+                <div
+                  className={`text-2xs font-medium ${deltaTone === 'positive' ? 'text-success' : 'text-danger'}`}
+                >
                   {deltaLabel}
                 </div>
               )}
               <div className="text-2xs text-muted mt-0.5">
-                feeling {MOOD_LABELS[mood]} · {snap.today?.visits ?? 0} visits · {snap.today?.domains.length ?? 0} sites
+                feeling {MOOD_LABELS[mood]} · {snap.today?.visits ?? 0} visits ·{' '}
+                {snap.today?.domains.length ?? 0} sites
               </div>
             </div>
           </div>
@@ -152,7 +170,11 @@ export default function PopupApp() {
             </div>
             <button
               type="button"
-              onClick={() => setRoastMode(roastMode === 'daily' ? 'liner' : roastMode === 'liner' ? 'top' : 'daily')}
+              onClick={() =>
+                setRoastMode(
+                  roastMode === 'daily' ? 'liner' : roastMode === 'liner' ? 'top' : 'daily',
+                )
+              }
               className="inline-flex items-center gap-1 rounded-pill border border-line/25 bg-surface-2 px-2 py-1 text-2xs text-muted transition-colors hover:text-text"
               title="Another one"
             >
@@ -160,7 +182,9 @@ export default function PopupApp() {
             </button>
           </div>
           <div aria-live="polite">
-            <p key={roastText} className="animate-fade-in text-micro leading-relaxed">{roastText}</p>
+            <p key={roastText} className="animate-fade-in text-micro leading-relaxed">
+              {roastText}
+            </p>
           </div>
         </Card>
       </section>
@@ -181,7 +205,9 @@ export default function PopupApp() {
             </button>
           </div>
           {top3.length === 0 ? (
-            <p className="text-2xs text-muted py-3 text-center">Nothing tracked yet today. The tabs are shy.</p>
+            <p className="text-2xs text-muted py-3 text-center">
+              Nothing tracked yet today. The tabs are shy.
+            </p>
           ) : (
             <div className="space-y-2.5">
               {top3.map((d) => (
@@ -189,8 +215,12 @@ export default function PopupApp() {
                   <DomainFavicon domain={d.domain} size={22} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-micro font-medium">{domainDisplayName(d.domain)}</span>
-                      <span className="text-2xs tabular-nums text-muted">{formatDuration(d.ms)}</span>
+                      <span className="truncate text-micro font-medium">
+                        {domainDisplayName(d.domain)}
+                      </span>
+                      <span className="text-2xs tabular-nums text-muted">
+                        {formatDuration(d.ms)}
+                      </span>
                     </div>
                     <ProgressBar value={d.ms / maxMs} height="h-1" className="mt-1" />
                   </div>
@@ -209,7 +239,9 @@ export default function PopupApp() {
           </div>
           <MiniWeekBars days={snap.history14.slice(7)} />
           <div className="mt-1 text-2xs text-muted">
-            Weekly average: <span className="font-medium text-text">{formatDuration(snap.last7.dailyAvgMs)}</span> per day
+            Weekly average:{' '}
+            <span className="font-medium text-text">{formatDuration(snap.last7.dailyAvgMs)}</span>{' '}
+            per day
           </div>
         </Card>
       </section>
@@ -229,7 +261,8 @@ export default function PopupApp() {
           <div className="mt-2 flex items-center gap-1.5">
             <Trophy size={12} className="text-warning" />
             <span className="text-2xs text-muted">
-              {snap.achievements.filter((a) => a.unlockedAt).length}/{snap.achievements.length} achievements
+              {snap.achievements.filter((a) => a.unlockedAt).length}/{snap.achievements.length}{' '}
+              achievements
             </span>
           </div>
         </Card>
@@ -242,7 +275,12 @@ export default function PopupApp() {
         </Button>
       </footer>
 
-      {unseen.length > 0 && <Celebration achievements={unseen.map((a) => a.def)} onDone={() => void snap.markAchievementsSeen()} />}
+      {unseen.length > 0 && (
+        <Celebration
+          achievements={unseen.map((a) => a.def)}
+          onDone={() => void snap.markAchievementsSeen()}
+        />
+      )}
     </div>
   );
 }

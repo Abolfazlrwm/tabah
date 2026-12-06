@@ -167,14 +167,7 @@ export interface Roast {
 // ---------------------------------------------------------------------------
 
 export type MascotMood =
-  | 'idle'
-  | 'happy'
-  | 'neutral'
-  | 'judging'
-  | 'shocked'
-  | 'sleepy'
-  | 'celebrate'
-  | 'sad';
+  'idle' | 'happy' | 'neutral' | 'judging' | 'shocked' | 'sleepy' | 'celebrate' | 'sad';
 
 export interface MascotState {
   mood: MascotMood;

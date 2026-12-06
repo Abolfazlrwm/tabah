@@ -95,7 +95,8 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   const byDomain: Record<string, DayStats['byDomain'][string]> = {};
   const domains = isRecord(raw.byDomain) ? raw.byDomain : {};
   for (const [domain, stats] of Object.entries(domains)) {
-    if (!isRecord(stats) || typeof domain !== 'string' || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) continue;
+    if (!isRecord(stats) || typeof domain !== 'string' || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))
+      continue;
     byDomain[domain] = {
       domain,
       ms: num(stats.ms, 0, 0, 24 * 3_600_000),
@@ -123,7 +124,9 @@ function sanitizeSettings(raw: unknown): Settings {
       ? raw.excludedSites.filter((s): s is string => typeof s === 'string').slice(0, 500)
       : d.excludedSites,
     roastIntensity:
-      intensity === 'gentle' || intensity === 'savage' || intensity === 'nuclear' ? intensity : d.roastIntensity,
+      intensity === 'gentle' || intensity === 'savage' || intensity === 'nuclear'
+        ? intensity
+        : d.roastIntensity,
     achievementNotifications: bool(raw.achievementNotifications, d.achievementNotifications),
     theme: raw.theme === 'light' ? 'light' : d.theme,
   };
@@ -219,7 +222,10 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 1 → 2 (v1.7.0): profile gains the explicit `dailyBonusDay` stamp.
   // v1 stores simply never had the key — default it to null ("no bonus
   // awarded yet"); the engine writes it from then on and it round-trips.
-  1: (data) => ({ ...data, profile: { ...data.profile, dailyBonusDay: data.profile.dailyBonusDay ?? null } }),
+  1: (data) => ({
+    ...data,
+    profile: { ...data.profile, dailyBonusDay: data.profile.dailyBonusDay ?? null },
+  }),
 };
 
 export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
@@ -256,7 +262,11 @@ export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
 // ---------------------------------------------------------------------------
 
 /** Drop days older than the retention window. Mutates `days` in place. */
-export function pruneOldDays(days: Record<string, DayStats>, todayKey: string, maxDays = MAX_RETAINED_DAYS): void {
+export function pruneOldDays(
+  days: Record<string, DayStats>,
+  todayKey: string,
+  maxDays = MAX_RETAINED_DAYS,
+): void {
   const keys = Object.keys(days).sort();
   const excess = keys.length - maxDays;
   if (excess <= 0) return;

@@ -36,7 +36,14 @@ export function exportFilename(now: number = Date.now()): string {
 
 /** Parse + validate raw JSON into a preview. Never mutates live data. */
 export function buildImportPreview(raw: string): ImportPreview {
-  const empty: ImportPreview = { valid: false, dayCount: 0, daySpan: null, totalMs: 0, exportDate: null, importedVersion: null };
+  const empty: ImportPreview = {
+    valid: false,
+    dayCount: 0,
+    daySpan: null,
+    totalMs: 0,
+    exportDate: null,
+    importedVersion: null,
+  };
   if (raw.length > MAX_IMPORT_BYTES) {
     return { ...empty, error: 'File is too large to be a TABAH! export.' };
   }
@@ -165,7 +172,8 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
       }
       cur.ms = Math.max(cur.ms, site.ms);
       cur.visits = Math.max(cur.visits, site.visits);
-      cur.firstVisit = cur.firstVisit > 0 ? Math.min(cur.firstVisit, site.firstVisit) : site.firstVisit;
+      cur.firstVisit =
+        cur.firstVisit > 0 ? Math.min(cur.firstVisit, site.firstVisit) : site.firstVisit;
       cur.lastVisit = Math.max(cur.lastVisit, site.lastVisit);
     }
   }
@@ -173,7 +181,10 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
   // Profile merge: keep the most "lived-in" values.
   data.profile.xp = Math.max(data.profile.xp, imported.profile.xp);
   data.profile.streak.best = Math.max(data.profile.streak.best, imported.profile.streak.best);
-  data.profile.streak.current = Math.max(data.profile.streak.current, imported.profile.streak.current);
+  data.profile.streak.current = Math.max(
+    data.profile.streak.current,
+    imported.profile.streak.current,
+  );
   if (
     imported.profile.streak.lastActiveDay &&
     (!data.profile.streak.lastActiveDay ||

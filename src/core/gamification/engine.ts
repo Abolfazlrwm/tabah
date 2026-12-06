@@ -65,7 +65,12 @@ export function runGamification(data: TabahData, now: number): GamificationResul
     // gate) — then generate today's set.
     const prevDate = challenges.date;
     if (prevDate && /^\d{4}-\d{2}-\d{2}$/.test(prevDate)) {
-      const prevDay = data.days[prevDate] ?? { date: prevDate, totalMs: 0, visitCount: 0, byDomain: {} };
+      const prevDay = data.days[prevDate] ?? {
+        date: prevDate,
+        totalMs: 0,
+        visitCount: 0,
+        byDomain: {},
+      };
       const prevYesterday = data.days[prevDayKey(prevDate)] ?? null;
       for (const item of challenges.items) {
         if (item.status !== 'active') continue;
@@ -139,7 +144,11 @@ export function runGamification(data: TabahData, now: number): GamificationResul
 }
 
 /** Challenge title with the real target filled in. */
-export function challengeDisplay(def: ChallengeDef, target: number, formatMs: (ms: number) => string): string {
+export function challengeDisplay(
+  def: ChallengeDef,
+  target: number,
+  formatMs: (ms: number) => string,
+): string {
   const value = def.unit === 'ms' ? formatMs(target) : String(target);
   return def.title.replace('{target}', value);
 }

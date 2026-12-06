@@ -126,7 +126,9 @@ if (isExtensionContext()) {
       await chrome.idle.setDetectionInterval(IDLE_DETECTION_SECONDS);
       await refreshSettings();
       if (details.reason === 'install') {
-        void chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html?welcome=1') });
+        void chrome.tabs.create({
+          url: chrome.runtime.getURL('src/dashboard/index.html?welcome=1'),
+        });
       }
     })().catch((err) => console.error('[TABAH] onInstalled failed', err));
   });

@@ -32,7 +32,15 @@ export function Card({
   );
 }
 
-export function SectionTitle({ title, hint, right }: { title: string; hint?: string; right?: ReactNode }) {
+export function SectionTitle({
+  title,
+  hint,
+  right,
+}: {
+  title: string;
+  hint?: string;
+  right?: ReactNode;
+}) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
       <div>
@@ -69,9 +77,14 @@ export function Button({
 }) {
   const base =
     'inline-flex items-center justify-center gap-2 rounded-tile font-medium transition-all duration-fast active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50 disabled:cursor-not-allowed';
-  const sizes = { sm: 'px-2.5 py-1.5 text-2xs', md: 'px-3.5 py-2 text-micro', lg: 'px-5 py-2.5 text-body' };
+  const sizes = {
+    sm: 'px-2.5 py-1.5 text-2xs',
+    md: 'px-3.5 py-2 text-micro',
+    lg: 'px-5 py-2.5 text-body',
+  };
   const variants = {
-    primary: 'bg-primary text-on-primary shadow-glow-sm hover:bg-primary/90 hover:shadow-glow hover:-translate-y-px',
+    primary:
+      'bg-primary text-on-primary shadow-glow-sm hover:bg-primary/90 hover:shadow-glow hover:-translate-y-px',
     accent: 'bg-accent text-on-accent hover:bg-accent/90 hover:-translate-y-px',
     danger: 'bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25',
     ghost: 'text-muted hover:text-text hover:bg-surface-2',
@@ -110,9 +123,15 @@ export function StatTile({
   className?: string;
 }) {
   const tone =
-    deltaTone === 'positive' ? ' text-success' : deltaTone === 'negative' ? ' text-danger' : ' text-muted';
+    deltaTone === 'positive'
+      ? ' text-success'
+      : deltaTone === 'negative'
+        ? ' text-danger'
+        : ' text-muted';
   return (
-    <div className={`rounded-tile border border-line/15 bg-surface-2/60 p-3.5 transition-all duration-fast hover:-translate-y-0.5 hover:border-line/30 hover:shadow-card ${className}`}>
+    <div
+      className={`rounded-tile border border-line/15 bg-surface-2/60 p-3.5 transition-all duration-fast hover:-translate-y-0.5 hover:border-line/30 hover:shadow-card ${className}`}
+    >
       <div className="flex items-center gap-1.5 text-muted">
         <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>
         <span className="text-2xs font-medium uppercase tracking-wider">{label}</span>
@@ -150,7 +169,8 @@ export function ProgressBar({
         className={`h-full rounded-pill ${animated ? 'transition-all duration-slow' : ''}`}
         style={{
           width: `${pct}%`,
-          background: color ?? 'linear-gradient(90deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
+          background:
+            color ?? 'linear-gradient(90deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
         }}
       />
     </div>
@@ -175,7 +195,9 @@ export function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <label className={`flex items-center justify-between gap-4 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
+    <label
+      className={`flex items-center justify-between gap-4 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
+    >
       <span className="min-w-0">
         <span className="block text-micro font-medium">{label}</span>
         {description && <span className="mt-0.5 block text-2xs text-muted">{description}</span>}
@@ -192,8 +214,8 @@ export function Toggle({
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-fast ${
-          checked ? 'left-[22px]' : 'left-0.5'
-        } ${checked ? 'bg-surface' : 'bg-surface border border-line/40'}`}
+            checked ? 'left-[22px]' : 'left-0.5'
+          } ${checked ? 'bg-surface' : 'bg-surface border border-line/40'}`}
         />
       </button>
     </label>
@@ -309,7 +331,9 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={`inline-flex items-center gap-1 rounded-pill border border-line/20 bg-surface-2/70 p-1 ${className}`}>
+    <div
+      className={`inline-flex items-center gap-1 rounded-pill border border-line/20 bg-surface-2/70 p-1 ${className}`}
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -422,7 +446,10 @@ export function DomainFavicon({ domain, size = 28 }: { domain: string; size?: nu
           if (span) {
             span.style.background = fallbackColor;
             e.currentTarget.style.display = 'none';
-            span.insertAdjacentHTML('beforeend', `<span style="color:#fff;font-weight:700;font-size:${size * 0.5}px">${letter}</span>`);
+            span.insertAdjacentHTML(
+              'beforeend',
+              `<span style="color:#fff;font-weight:700;font-size:${size * 0.5}px">${letter}</span>`,
+            );
           }
         }}
       />

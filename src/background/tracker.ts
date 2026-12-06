@@ -160,7 +160,10 @@ export class Tracker {
   }
 
   /** Idle state changed. `idle`/`locked` pause accrual, `active` resumes. */
-  async handleIdleChanged(idleState: 'active' | 'idle' | 'locked', rawDomain: string | null): Promise<FlushResult> {
+  async handleIdleChanged(
+    idleState: 'active' | 'idle' | 'locked',
+    rawDomain: string | null,
+  ): Promise<FlushResult> {
     if (idleState === 'active') return this.setActive(rawDomain);
     // The OS reports idle after the threshold; the user may have been active
     // for part of the current segment — flush credits what we know.

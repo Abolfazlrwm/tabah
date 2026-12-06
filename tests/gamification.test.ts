@@ -188,6 +188,19 @@ describe('daily challenges', () => {
     expect(data.profile.xp).toBe(xpBefore + 65);
   });
 
+  it('rollover after a day with NO data evaluates an empty day without inventing it', () => {
+    const now = localTime(2026, 6, 17, 9, 0);
+    const data = rig(now);
+    const prevDate = dayKey(now - MS.day); // the user never opened Chrome that day
+    addDay(data, dayKey(now - 2 * MS.day), 3 * MS.hour, { 'github.com': 3 * MS.hour }, 6);
+    data.profile.challenges = { date: prevDate, items: [{ id: 'stay-under', status: 'active' }] };
+    const res = runGamification(data, now);
+    // "Stay under" needs real usage — skipping the browser entirely is not a win.
+    expect(res.completedChallenges).not.toContain('stay-under');
+    expect(data.days[prevDate]).toBeUndefined(); // no phantom day persisted
+    expect(data.profile.challenges.date).toBe(dayKey(now));
+  });
+
   it('beat-yesterday cannot complete in the morning', () => {
     const morning = localTime(2026, 6, 16, 9, 0);
     const evening = localTime(2026, 6, 16, 21, 0);

@@ -127,6 +127,17 @@ describe('day math across DST transitions (America/New_York)', () => {
     ]);
   });
 
+  it('splitAcrossDays books a whole 25h fall-back day as 25h — day parts are not capped at 24h', () => {
+    // Regression: the property suite once asserted part.ms <= 24h, which only
+    // held in UTC (CI) and failed intermittently on DST-observing machines.
+    const start = localTime(2026, 10, 31, 12, 0);
+    const span = 3 * MS.day;
+    const parts = splitAcrossDays(start, span);
+    expect(parts.reduce((sum, part) => sum + part.ms, 0)).toBe(span);
+    const fallBack = parts.find((part) => part.day === '2026-11-01');
+    expect(fallBack?.ms).toBe(25 * MS.hour);
+  });
+
   it('a nonexistent local time (skipped hour) still maps to its own day', () => {
     // 2026-03-08 02:30 does not exist in New York; JS resolves it forward.
     // It must never leak onto a different day key.

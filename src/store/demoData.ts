@@ -9,7 +9,7 @@
  */
 
 import type { DayStats, TabahData } from '../core/types';
-import { dayKey, MS, dayStart } from '../core/time';
+import { dayKey, MS, dayStart, prevDayKey } from '../core/time';
 import { defaultProfile, defaultSettings, defaultMeta } from '../core/storage';
 
 interface SiteSeed {
@@ -70,9 +70,18 @@ export function buildDemoData(now: number = Date.now()): TabahData {
   days[todayKey] = buildDay(todayKey, TODAY);
 
   // Yesterday + previous 12 days from WEEK_PATTERN
-  const domains = ['youtube.com', 'github.com', 'chat.openai.com', 'reddit.com', 'x.com', 'mail.google.com'];
+  const domains = [
+    'youtube.com',
+    'github.com',
+    'chat.openai.com',
+    'reddit.com',
+    'x.com',
+    'mail.google.com',
+  ];
+  let key = todayKey;
   for (let i = 1; i <= 13; i++) {
-    const key = dayKey(dayStart(todayKey) - i * MS.day);
+    // Calendar step: epoch − i×24h skips a day across a DST spring-forward.
+    key = prevDayKey(key);
     const pattern = WEEK_PATTERN[i % WEEK_PATTERN.length] as number[];
     const sites: SiteSeed[] = domains.map((domain, idx) => ({
       domain,
@@ -80,7 +89,11 @@ export function buildDemoData(now: number = Date.now()): TabahData {
       visits: Math.max(2, Math.round((pattern[idx] ?? 0) / 6)),
     }));
     const miscMinutes = pattern[6] ?? 0;
-    sites.push({ domain: MISC[i % MISC.length] as string, minutes: miscMinutes, visits: Math.max(2, Math.round(miscMinutes / 7)) });
+    sites.push({
+      domain: MISC[i % MISC.length] as string,
+      minutes: miscMinutes,
+      visits: Math.max(2, Math.round(miscMinutes / 7)),
+    });
     days[key] = buildDay(key, sites);
   }
 

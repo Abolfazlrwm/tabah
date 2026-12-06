@@ -143,7 +143,12 @@ describe('time properties', () => {
           expect(parts.reduce((s, p) => s + p.ms, 0)).toBe(ms);
           for (const p of parts) {
             expect(p.ms).toBeGreaterThan(0);
-            expect(p.ms).toBeLessThanOrEqual(MS.day);
+            // Bounded by the REAL length of that local day, not a flat 24h: a
+            // DST fall-back day lasts 25h, and a span covering it whole books
+            // all 25h to it. (A flat MS.day bound only held in UTC — CI's zone —
+            // and failed intermittently on any DST-observing developer machine.)
+            const dayLength = nextDayStart(dayStart(p.day)) - dayStart(p.day);
+            expect(p.ms).toBeLessThanOrEqual(dayLength);
           }
         }
       )

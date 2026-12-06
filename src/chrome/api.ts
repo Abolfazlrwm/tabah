@@ -19,7 +19,8 @@ export async function openDashboard(): Promise<void> {
   const tabs = await chrome.tabs.query({ url });
   if (tabs.length > 0 && tabs[0]?.id !== undefined) {
     await chrome.tabs.update(tabs[0].id, { active: true });
-    if (tabs[0].windowId !== undefined) await chrome.windows.update(tabs[0].windowId, { focused: true });
+    if (tabs[0].windowId !== undefined)
+      await chrome.windows.update(tabs[0].windowId, { focused: true });
     return;
   }
   await chrome.tabs.create({ url });

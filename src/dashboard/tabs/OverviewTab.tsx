@@ -3,16 +3,16 @@
  */
 
 import { useMemo } from 'react';
-import {
-  Clock,
-  Eye,
-  Globe,
-  Trophy,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react';
+import { Clock, Eye, Globe, Trophy, TrendingDown, TrendingUp } from 'lucide-react';
 import { useAppStore, roastContext } from '../../store/useAppStore';
-import { Card, DomainFavicon, EmptyState, ProgressBar, SectionTitle, StatTile } from '../../components/ui';
+import {
+  Card,
+  DomainFavicon,
+  EmptyState,
+  ProgressBar,
+  SectionTitle,
+  StatTile,
+} from '../../components/ui';
 import { DailyUsageBarChart, UsageDonut } from '../../components/charts';
 import { Mascot } from '../../components/Mascot';
 import { formatDuration, MS } from '../../core/time';
@@ -22,7 +22,10 @@ import { mascotState } from '../../core/mascot/state';
 
 export function OverviewTab() {
   const snap = useAppStore();
-  const ctx = useMemo(() => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext, [snap]);
+  const ctx = useMemo(
+    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
+    [snap],
+  );
 
   const total = snap.today?.totalMs ?? 0;
   const yesterdayMs = snap.yesterday?.totalMs ?? 0;
@@ -56,7 +59,13 @@ export function OverviewTab() {
           icon={<Clock />}
           label="Today"
           value={formatDuration(total)}
-          delta={yesterdayMs > 0 ? (delta >= 0 ? `+${formatDuration(delta)}` : `−${formatDuration(-delta)}`) : undefined}
+          delta={
+            yesterdayMs > 0
+              ? delta >= 0
+                ? `+${formatDuration(delta)}`
+                : `−${formatDuration(-delta)}`
+              : undefined
+          }
           deltaTone={delta <= 0 ? 'positive' : 'negative'}
         />
         <StatTile
@@ -65,12 +74,18 @@ export function OverviewTab() {
           value={String(snap.today?.visits ?? 0)}
           delta={
             snap.yesterday && snap.yesterday.visits > 0
-              ? `${(snap.today?.visits ?? 0) - (snap.yesterday.visits) >= 0 ? '+' : ''}${(snap.today?.visits ?? 0) - snap.yesterday.visits} vs yest.`
+              ? `${(snap.today?.visits ?? 0) - snap.yesterday.visits >= 0 ? '+' : ''}${(snap.today?.visits ?? 0) - snap.yesterday.visits} vs yest.`
               : undefined
           }
-          deltaTone={(snap.today?.visits ?? 0) <= (snap.yesterday?.visits ?? 0) ? 'positive' : 'neutral'}
+          deltaTone={
+            (snap.today?.visits ?? 0) <= (snap.yesterday?.visits ?? 0) ? 'positive' : 'neutral'
+          }
         />
-        <StatTile icon={<Globe />} label="Sites today" value={String(snap.today?.domains.length ?? 0)} />
+        <StatTile
+          icon={<Globe />}
+          label="Sites today"
+          value={String(snap.today?.domains.length ?? 0)}
+        />
         <StatTile
           icon={<Trophy />}
           label="Top site"
@@ -81,7 +96,11 @@ export function OverviewTab() {
           icon={delta < 0 ? <TrendingDown /> : <TrendingUp />}
           label="Week average"
           value={formatDuration(weekAvg)}
-          delta={weekAvg > 0 ? `${delta >= 0 ? '+' : '−'}${formatDuration(Math.abs(total - weekAvg))} vs avg` : undefined}
+          delta={
+            weekAvg > 0
+              ? `${delta >= 0 ? '+' : '−'}${formatDuration(Math.abs(total - weekAvg))} vs avg`
+              : undefined
+          }
           deltaTone={total < weekAvg ? 'positive' : 'neutral'}
         />
       </div>
@@ -101,8 +120,13 @@ export function OverviewTab() {
             <div className="w-full space-y-1.5">
               {(snap.today?.domains ?? []).slice(0, 4).map((d) => (
                 <div key={d.domain} className="flex items-center gap-2 text-2xs">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: donutColor(d.domain) }} />
-                  <span className="min-w-0 flex-1 truncate text-muted">{domainDisplayName(d.domain)}</span>
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: donutColor(d.domain) }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-muted">
+                    {domainDisplayName(d.domain)}
+                  </span>
                   <span className="tabular-nums font-medium">{formatDuration(d.ms)}</span>
                 </div>
               ))}
@@ -117,7 +141,9 @@ export function OverviewTab() {
           <SectionTitle title="🔥 Roast of the day" hint="Generated from today's real numbers" />
           <p className="text-body leading-relaxed">{roast.text}</p>
           <p className="text-2xs text-muted mt-3">
-            Intensity: <span className="font-medium capitalize text-text">{snap.settings.roastIntensity}</span> — change it in Settings.
+            Intensity:{' '}
+            <span className="font-medium capitalize text-text">{snap.settings.roastIntensity}</span>{' '}
+            — change it in Settings.
           </p>
         </Card>
 
@@ -133,9 +159,16 @@ export function OverviewTab() {
                   <DomainFavicon domain={a.domain} size={22} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-micro font-medium">{domainDisplayName(a.domain)}</span>
+                      <span className="truncate text-micro font-medium">
+                        {domainDisplayName(a.domain)}
+                      </span>
                       <span className="text-2xs text-muted tabular-nums">
-                        {a.lastVisit > 0 ? new Date(a.lastVisit).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                        {a.lastVisit > 0
+                          ? new Date(a.lastVisit).toLocaleTimeString('en-US', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '—'}
                       </span>
                     </div>
                   </div>
@@ -151,8 +184,17 @@ export function OverviewTab() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <SectionTitle title="vs yesterday" />
-          <ComparisonRow label="Yesterday" value={formatDuration(yesterdayMs)} fraction={ratio(total, yesterdayMs)} />
-          <ComparisonRow label="Today" value={formatDuration(total)} fraction={ratio(yesterdayMs, total)} highlight />
+          <ComparisonRow
+            label="Yesterday"
+            value={formatDuration(yesterdayMs)}
+            fraction={ratio(total, yesterdayMs)}
+          />
+          <ComparisonRow
+            label="Today"
+            value={formatDuration(total)}
+            fraction={ratio(yesterdayMs, total)}
+            highlight
+          />
           <p className="text-2xs text-muted mt-2.5">
             {delta === 0
               ? 'A perfectly balanced duet with yesterday. Suspicious.'
@@ -163,8 +205,17 @@ export function OverviewTab() {
         </Card>
         <Card>
           <SectionTitle title="vs weekly average" />
-          <ComparisonRow label="Week avg/day" value={formatDuration(weekAvg)} fraction={ratio(total, weekAvg)} />
-          <ComparisonRow label="Today" value={formatDuration(total)} fraction={ratio(weekAvg, total)} highlight />
+          <ComparisonRow
+            label="Week avg/day"
+            value={formatDuration(weekAvg)}
+            fraction={ratio(total, weekAvg)}
+          />
+          <ComparisonRow
+            label="Today"
+            value={formatDuration(total)}
+            fraction={ratio(weekAvg, total)}
+            highlight
+          />
           <p className="text-2xs text-muted mt-2.5">
             {total === 0
               ? 'No time tracked yet today.'
@@ -200,14 +251,32 @@ function ComparisonRow({
         <span className={highlight ? 'font-semibold text-text' : 'text-muted'}>{label}</span>
         <span className="tabular-nums text-muted">{value}</span>
       </div>
-      <ProgressBar value={fraction} color={highlight ? 'linear-gradient(90deg, rgb(var(--c-accent)), rgb(var(--c-primary)))' : undefined} />
+      <ProgressBar
+        value={fraction}
+        color={
+          highlight
+            ? 'linear-gradient(90deg, rgb(var(--c-accent)), rgb(var(--c-primary)))'
+            : undefined
+        }
+      />
     </div>
   );
 }
 
 function donutColor(domain: string): string {
   // mirrors charts.tsx domainColor via a tiny import-free re-implementation
-  const palette = ['#c46d22', '#8fb573', '#4e988c', '#df7a56', '#dfb64f', '#9c6b8e', '#6b8f71', '#c9a26b', '#a84e32', '#6a8ea8'];
+  const palette = [
+    '#c46d22',
+    '#8fb573',
+    '#4e988c',
+    '#df7a56',
+    '#dfb64f',
+    '#9c6b8e',
+    '#6b8f71',
+    '#c9a26b',
+    '#a84e32',
+    '#6a8ea8',
+  ];
   let h = 0;
   for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) >>> 0;
   return palette[h % palette.length] as string;
@@ -215,7 +284,10 @@ function donutColor(domain: string): string {
 
 function HeroMood() {
   const snap = useAppStore();
-  const ctx = useMemo(() => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext, [snap]);
+  const ctx = useMemo(
+    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
+    [snap],
+  );
   const { mood, line } = useMemo(() => mascotStateFor(ctx), [ctx]);
   return (
     <Card glass className="animate-fade-in">

@@ -23,14 +23,21 @@ import type {
 } from '../core/types';
 import { TabahStore, defaultProfile, defaultSettings } from '../core/storage';
 import { aggregateDay, aggregateRange, trailingDayKeys, topDomain } from '../core/aggregations';
-import { dayKey, dayStart, MS, seededRandom } from '../core/time';
-import { isExcluded } from '../core/urls';
+import { dayKey, dayStart, prevDayKey, seededRandom } from '../core/time';
+import { isExcluded, normalizeExclusionPattern } from '../core/urls';
+import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
 import { levelProgress, type LevelProgress } from '../core/gamification/xp';
 import { CHALLENGE_MAP } from '../core/gamification/challenges';
 import { challengeDisplay } from '../core/gamification/engine';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
 import { formatDuration } from '../core/time';
-import { buildExportBundle, applyImport, buildImportPreview, exportFilename, sanitizeExportBundle } from '../core/transfer';
+import {
+  buildExportBundle,
+  applyImport,
+  buildImportPreview,
+  exportFilename,
+  sanitizeExportBundle,
+} from '../core/transfer';
 import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
 import { buildDemoData } from './demoData';
 
@@ -77,11 +84,26 @@ interface AppStore extends AppSnapshot {
   requestFlush: () => Promise<void>;
   markAchievementsSeen: () => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
+  /**
+   * Exclude a site — a domain, `*.wildcard` or pasted URL (normalized via
+   * normalizeExclusionPattern). False when invalid or already covered.
+   */
   addExcludedSite: (site: string) => Promise<boolean>;
+  /**
+   * Erase all stored history for hosts matching a site pattern (explicit
+   * user request; exclusion alone only stops future tracking). Null when the
+   * input is not a valid site.
+   */
+  forgetSite: (site: string) => Promise<PurgeResult | null>;
   removeExcludedSite: (site: string) => Promise<void>;
   resetUsage: () => Promise<void>;
-  exportStats: () => void;
-  importStats: (raw: string, mode: ImportMode) => { ok: boolean; message: string };
+  exportStats: () => Promise<OperationResult>;
+  importStats: (raw: string, mode: ImportMode) => Promise<OperationResult>;
+}
+
+export interface OperationResult {
+  ok: boolean;
+  message: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +122,13 @@ const demoStore: TabahStore = new TabahStore(
     async get(keys) {
       const data = getDemo();
       const out: Record<string, unknown> = {};
-      const wanted = Array.isArray(keys) ? keys : typeof keys === 'string' ? [keys] : keys ? Object.keys(keys) : [];
+      const wanted = Array.isArray(keys)
+        ? keys
+        : typeof keys === 'string'
+          ? [keys]
+          : keys
+            ? Object.keys(keys)
+            : [];
       for (const k of wanted) {
         if (k === 'tabah:data') out[k] = data;
       }
@@ -124,7 +152,9 @@ function activeStore(): TabahStore {
 // written by the background worker or other pages.
 function chromeLocalAdapter() {
   return {
-    async get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>> {
+    async get(
+      keys?: string | string[] | Record<string, unknown> | null,
+    ): Promise<Record<string, unknown>> {
       return chrome.storage.local.get(keys ?? null) as Promise<Record<string, unknown>>;
     },
     async set(items: Record<string, unknown>): Promise<void> {
@@ -144,12 +174,20 @@ function emptyAggregate(dateKey: string): DayAggregate {
   return { date: dateKey, totalMs: 0, visits: 0, domains: [] };
 }
 
-function deriveSnapshot(data: TabahData, now: number, trackingState: TrackingState | null): AppSnapshot {
+function deriveSnapshot(
+  data: TabahData,
+  now: number,
+  trackingState: TrackingState | null,
+): AppSnapshot {
   const todayKey = dayKey(now);
-  const yesterdayKey = dayKey(now - MS.day);
+  // Calendar step, not now − 24h: on the day after a 23h DST day, now − 24h
+  // lands two days back.
+  const yesterdayKey = prevDayKey(todayKey);
   const todayStats = data.days[todayKey] ?? null;
   const today = todayStats ? aggregateDay(todayStats) : null;
-  const yesterday = data.days[yesterdayKey] ? aggregateDay(data.days[yesterdayKey] as DayStats) : null;
+  const yesterday = data.days[yesterdayKey]
+    ? aggregateDay(data.days[yesterdayKey] as DayStats)
+    : null;
   const last7 = aggregateRange(data.days, trailingDayKeys(todayKey, 7)[0] ?? todayKey, todayKey);
   const last30 = aggregateRange(data.days, trailingDayKeys(todayKey, 30)[0] ?? todayKey, todayKey);
 
@@ -158,20 +196,21 @@ function deriveSnapshot(data: TabahData, now: number, trackingState: TrackingSta
   );
 
   const yesterdayStats = data.days[yesterdayKey] ?? null;
-  const challenges = data.profile.challenges.date === todayKey
-    ? data.profile.challenges.items.map((item) => {
-        const def = CHALLENGE_MAP.get(item.id);
-        const target = def?.target(yesterdayStats) ?? 0;
-        return {
-          id: item.id,
-          title: def ? challengeDisplay(def, target, formatDuration) : item.id,
-          description: def?.description ?? '',
-          status: item.status,
-          target,
-          unit: def?.unit ?? ('ms' as const),
-        };
-      })
-    : [];
+  const challenges =
+    data.profile.challenges.date === todayKey
+      ? data.profile.challenges.items.map((item) => {
+          const def = CHALLENGE_MAP.get(item.id);
+          const target = def?.target(yesterdayStats) ?? 0;
+          return {
+            id: item.id,
+            title: def ? challengeDisplay(def, target, formatDuration) : item.id,
+            description: def?.description ?? '',
+            status: item.status,
+            target,
+            unit: def?.unit ?? ('ms' as const),
+          };
+        })
+      : [];
 
   const achievements: AchievementView[] = ACHIEVEMENTS.map((def) => {
     const state = data.profile.achievements[def.id];
@@ -278,18 +317,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async addExcludedSite(site) {
-    const trimmed = site.trim().toLowerCase();
-    if (!/^[a-z0-9*.-]+\.[a-z]{2,}$/i.test(trimmed.replace(/^\*\./, ''))) return false;
-    const store = activeStore();
+    const pattern = normalizeExclusionPattern(site);
+    if (!pattern) return false;
     let added = false;
-    await store.mutate((data) => {
-      if (!isExcluded(trimmed, data.settings.excludedSites)) {
-        data.settings.excludedSites = [...data.settings.excludedSites, trimmed].sort();
+    await activeStore().mutate((data) => {
+      if (!isExcluded(pattern.replace(/^\*\./, ''), data.settings.excludedSites)) {
+        data.settings.excludedSites = [...data.settings.excludedSites, pattern].sort();
         added = true;
       }
     });
     await get().refresh();
     return added;
+  },
+
+  async forgetSite(site) {
+    const pattern = normalizeExclusionPattern(site);
+    if (!pattern) return null;
+    let result: PurgeResult | null = null;
+    await activeStore().mutate((data) => {
+      result = purgeSiteHistory(data.days, pattern);
+    });
+    await get().refresh();
+    return result;
   },
 
   async removeExcludedSite(site) {
@@ -301,25 +350,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async resetUsage() {
-    const store = activeStore();
-    await store.mutate((data) => {
-      data.days = {};
-      data.profile = defaultProfile();
-    });
-    await store.clearTrackingState();
+    await activeStore().resetUsage();
     await get().refresh();
   },
 
-  exportStats() {
-    const store = activeStore();
-    void store.load().then((data) => {
+  async exportStats() {
+    try {
+      const data = await activeStore().load();
       const bundle = buildExportBundle(data);
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
       downloadBlob(exportFilename(), blob);
-    });
+      return { ok: true, message: `Exported ${Object.keys(bundle.days).length} day(s) of stats.` };
+    } catch (err) {
+      console.error('[TABAH] export failed', err);
+      return { ok: false, message: 'Export failed — your data is untouched. Please try again.' };
+    }
   },
 
-  importStats(raw, mode) {
+  async importStats(raw, mode) {
     const preview = buildImportPreview(raw);
     if (!preview.valid) {
       return { ok: false, message: preview.error ?? 'Import failed validation.' };
@@ -331,11 +379,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!bundle) {
       return { ok: false, message: 'This file was not exported by TABAH!.' };
     }
-    const store = activeStore();
-    void store.mutate((data) => {
-      applyImport(data, bundle, mode);
-    });
-    void get().refresh();
+    try {
+      // Awaited: success is only reported once the data is really stored.
+      await activeStore().mutate((data) => {
+        applyImport(data, bundle, mode);
+      });
+    } catch (err) {
+      console.error('[TABAH] import failed', err);
+      return {
+        ok: false,
+        message: 'Import failed while saving — your existing data is unchanged.',
+      };
+    }
+    await get().refresh();
     return {
       ok: true,
       message: `Imported ${preview.dayCount} day(s) (${mode} mode). Your stats just gained weight.`,
@@ -359,16 +415,29 @@ export function effectiveNow(snapshot: AppSnapshot): number {
 }
 
 /** Build the roast/mascot context from the current snapshot. */
-export function roastContext(
-  snapshot: AppSnapshot,
-): { today: DayStats | null; yesterday: DayStats | null; week: PeriodAggregate; now: number } & Record<string, unknown> {
+export function roastContext(snapshot: AppSnapshot): {
+  today: DayStats | null;
+  yesterday: DayStats | null;
+  week: PeriodAggregate;
+  now: number;
+} & Record<string, unknown> {
   const todayKey = dayKey(snapshot.now);
-  const yesterdayKey = dayKey(snapshot.now - MS.day);
+  const yesterdayKey = prevDayKey(todayKey);
   const today = snapshot.today
-    ? ({ date: todayKey, totalMs: snapshot.today.totalMs, visitCount: snapshot.today.visits, byDomain: domainMapFromAggregate(snapshot.today) } as DayStats)
+    ? ({
+        date: todayKey,
+        totalMs: snapshot.today.totalMs,
+        visitCount: snapshot.today.visits,
+        byDomain: domainMapFromAggregate(snapshot.today),
+      } as DayStats)
     : null;
   const yesterday = snapshot.yesterday
-    ? ({ date: yesterdayKey, totalMs: snapshot.yesterday.totalMs, visitCount: snapshot.yesterday.visits, byDomain: domainMapFromAggregate(snapshot.yesterday) } as DayStats)
+    ? ({
+        date: yesterdayKey,
+        totalMs: snapshot.yesterday.totalMs,
+        visitCount: snapshot.yesterday.visits,
+        byDomain: domainMapFromAggregate(snapshot.yesterday),
+      } as DayStats)
     : null;
   return {
     today,

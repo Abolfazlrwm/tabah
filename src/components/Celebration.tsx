@@ -63,7 +63,9 @@ export function Celebration({
       <div className="animate-pop-in relative w-full max-w-md rounded-card border border-primary/30 bg-surface p-6 text-center shadow-elevated">
         <div className="mb-2 flex items-center justify-center gap-2 text-warning">
           <Trophy size={18} />
-          <span className="text-2xs font-semibold uppercase tracking-widest">Achievement unlocked</span>
+          <span className="text-2xs font-semibold uppercase tracking-widest">
+            Achievement unlocked
+          </span>
         </div>
         <div className="mb-3 flex justify-center">
           <Mascot mood="celebrate" size={84} />
@@ -72,9 +74,15 @@ export function Celebration({
           {first.icon} {first.name}
         </h2>
         <p className="text-micro text-muted mt-1.5">{first.description}</p>
-        <p className="text-micro mt-3 font-medium text-primary-soft">“{achievementRoast(first.id)}”</p>
+        <p className="text-micro mt-3 font-medium text-primary-soft">
+          “{achievementRoast(first.id)}”
+        </p>
         <p className="text-2xs text-muted mt-1">+{first.xp} XP</p>
-        {more > 0 && <p className="text-2xs text-warning mt-2">+{more} more unlocked — see the Achievements tab!</p>}
+        {more > 0 && (
+          <p className="text-2xs text-warning mt-2">
+            +{more} more unlocked — see the Achievements tab!
+          </p>
+        )}
         <Button className="mt-5" onClick={onDone} size="lg">
           Heck yeah
         </Button>

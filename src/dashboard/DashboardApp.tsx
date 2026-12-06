@@ -49,8 +49,14 @@ export default function DashboardApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ctx = useMemo(() => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext, [snap]);
-  const { mood, line } = useMemo(() => mascotState(ctx, snap.settings.roastIntensity), [ctx, snap.settings.roastIntensity]);
+  const ctx = useMemo(
+    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
+    [snap],
+  );
+  const { mood, line } = useMemo(
+    () => mascotState(ctx, snap.settings.roastIntensity),
+    [ctx, snap.settings.roastIntensity],
+  );
   const unseen = snap.achievements.filter((a) => a.unlockedAt !== null && !a.seen);
 
   if (!snap.ready) {
@@ -66,12 +72,14 @@ export default function DashboardApp() {
       {/* Demo banner */}
       {snap.demo && (
         <div className="bg-warning/15 border-b border-warning/30 px-4 py-2 text-center text-2xs text-warning">
-          Preview mode with sample data — the installed extension only ever shows your real, locally tracked usage.
+          Preview mode with sample data — the installed extension only ever shows your real, locally
+          tracked usage.
         </div>
       )}
       {isWelcome && !snap.demo && (
         <div className="bg-primary/15 border-b border-primary/30 px-4 py-2 text-center text-2xs text-primary-soft">
-          Welcome aboard! TABAH! is now quietly taking notes (just hostnames + seconds — see Settings → Privacy).
+          Welcome aboard! TABAH! is now quietly taking notes (just hostnames + seconds — see
+          Settings → Privacy).
         </div>
       )}
 
@@ -82,7 +90,9 @@ export default function DashboardApp() {
             <span className="text-title font-extrabold tracking-tight">
               TABAH<span className="text-gradient">!</span>
             </span>
-            <span className="hidden text-2xs text-muted sm:block">your browser knows what you did today</span>
+            <span className="hidden text-2xs text-muted sm:block">
+              your browser knows what you did today
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <Chip tone="primary">
@@ -97,7 +107,12 @@ export default function DashboardApp() {
 
       {/* Mobile tab bar */}
       <div className="sticky top-[57px] z-20 border-b border-line/10 bg-bg/80 px-4 py-2 backdrop-blur-md lg:hidden">
-        <Tabs tabs={TABS} active={tab} onChange={setTab} className="w-full flex-wrap justify-start" />
+        <Tabs
+          tabs={TABS}
+          active={tab}
+          onChange={setTab}
+          className="w-full flex-wrap justify-start"
+        />
       </div>
 
       {/* Sidebar (desktop) */}
@@ -134,8 +149,12 @@ export default function DashboardApp() {
           <div className="flex items-start gap-2.5">
             <Mascot mood={mood} size={44} />
             <div className="min-w-0">
-              <p className="text-2xs font-semibold capitalize">{mood === 'idle' ? 'chilling' : mood}</p>
-              <p className="mt-0.5 line-clamp-4 text-2xs italic leading-snug text-muted">“{line}”</p>
+              <p className="text-2xs font-semibold capitalize">
+                {mood === 'idle' ? 'chilling' : mood}
+              </p>
+              <p className="mt-0.5 line-clamp-4 text-2xs italic leading-snug text-muted">
+                “{line}”
+              </p>
             </div>
           </div>
         </div>
@@ -150,7 +169,12 @@ export default function DashboardApp() {
         {tab === 'settings' && <SettingsTab />}
       </main>
 
-      {unseen.length > 0 && <Celebration achievements={unseen.map((a) => a.def)} onDone={() => void snap.markAchievementsSeen()} />}
+      {unseen.length > 0 && (
+        <Celebration
+          achievements={unseen.map((a) => a.def)}
+          onDone={() => void snap.markAchievementsSeen()}
+        />
+      )}
     </div>
   );
 }

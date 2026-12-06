@@ -52,7 +52,10 @@ export function DailyUsageBarChart({
 
   if (zero) {
     return (
-      <div className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40" style={{ height }}>
+      <div
+        className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40"
+        style={{ height }}
+      >
         <p className="text-2xs text-muted">No tracked time in this period yet.</p>
       </div>
     );
@@ -62,7 +65,12 @@ export function DailyUsageBarChart({
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={cssVar('--c-line')} strokeOpacity={0.18} strokeDasharray="3 3" />
+          <CartesianGrid
+            vertical={false}
+            stroke={cssVar('--c-line')}
+            strokeOpacity={0.18}
+            strokeDasharray="3 3"
+          />
           <XAxis
             dataKey="name"
             tick={{ fontSize: 11, fill: cssVar('--c-muted') }}
@@ -85,7 +93,13 @@ export function DailyUsageBarChart({
               return (
                 <div className="rounded-tile border border-line/30 bg-surface px-3 py-2 text-2xs shadow-elevated">
                   <div className="font-semibold text-text">{p.label}</div>
-                  <div className="text-muted">{new Date(p.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+                  <div className="text-muted">
+                    {new Date(p.date + 'T12:00:00').toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </div>
                 </div>
               );
             }}
@@ -128,7 +142,10 @@ export function UsageDonut({
 
   if (total === 0) {
     return (
-      <div className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40" style={{ height: size }}>
+      <div
+        className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40"
+        style={{ height: size }}
+      >
         <p className="text-2xs text-muted">No usage to slice yet.</p>
       </div>
     );
@@ -147,7 +164,10 @@ export function UsageDonut({
             strokeWidth={0}
           >
             {data.map((d, i) => (
-              <Cell key={i} fill={d.domain === '__rest__' ? cssVar('--c-line') : domainColor(d.domain)} />
+              <Cell
+                key={i}
+                fill={d.domain === '__rest__' ? cssVar('--c-line') : domainColor(d.domain)}
+              />
             ))}
           </Pie>
           <Tooltip
@@ -178,7 +198,13 @@ export function UsageDonut({
 // Weekday average — bar chart per weekday
 // ---------------------------------------------------------------------------
 
-export function WeekdayAverageChart({ days, height = 200 }: { days: DayAggregate[]; height?: number }) {
+export function WeekdayAverageChart({
+  days,
+  height = 200,
+}: {
+  days: DayAggregate[];
+  height?: number;
+}) {
   const sums = new Map<string, { total: number; count: number }>();
   for (const d of days) {
     if (d.totalMs <= 0) continue;
@@ -196,7 +222,10 @@ export function WeekdayAverageChart({ days, height = 200 }: { days: DayAggregate
   const zero = data.every((d) => d.hours === 0);
   if (zero) {
     return (
-      <div className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40" style={{ height }}>
+      <div
+        className="flex items-center justify-center rounded-tile border border-dashed border-line/30 bg-surface-2/40"
+        style={{ height }}
+      >
         <p className="text-2xs text-muted">Need a few more days of data to find your rhythm.</p>
       </div>
     );
@@ -205,9 +234,26 @@ export function WeekdayAverageChart({ days, height = 200 }: { days: DayAggregate
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={cssVar('--c-line')} strokeOpacity={0.18} strokeDasharray="3 3" />
-          <XAxis dataKey="name" tick={{ fontSize: 11, fill: cssVar('--c-muted') }} axisLine={false} tickLine={false} dy={6} />
-          <YAxis tick={{ fontSize: 11, fill: cssVar('--c-muted') }} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => `${v}h`} />
+          <CartesianGrid
+            vertical={false}
+            stroke={cssVar('--c-line')}
+            strokeOpacity={0.18}
+            strokeDasharray="3 3"
+          />
+          <XAxis
+            dataKey="name"
+            tick={{ fontSize: 11, fill: cssVar('--c-muted') }}
+            axisLine={false}
+            tickLine={false}
+            dy={6}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: cssVar('--c-muted') }}
+            axisLine={false}
+            tickLine={false}
+            width={44}
+            tickFormatter={(v: number) => `${v}h`}
+          />
           <Tooltip
             cursor={{ fill: cssVar('--c-primary'), fillOpacity: 0.08 }}
             content={({ active, payload }) => {
@@ -221,7 +267,13 @@ export function WeekdayAverageChart({ days, height = 200 }: { days: DayAggregate
               );
             }}
           />
-          <Bar dataKey="hours" radius={[6, 6, 2, 2]} maxBarSize={34} fill={cssVar('--c-primary')} fillOpacity={0.85} />
+          <Bar
+            dataKey="hours"
+            radius={[6, 6, 2, 2]}
+            maxBarSize={34}
+            fill={cssVar('--c-primary')}
+            fillOpacity={0.85}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

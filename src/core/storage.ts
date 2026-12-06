@@ -11,6 +11,14 @@
  *     hand-edited store degrades to defaults instead of crashing the tracker.
  *   - Writes are whole-object replacements (chrome.storage has no partial
  *     updates); the tracked surface is small enough that this is fine.
+ *   - Every read-modify-write runs under the `tabah:data` lock. The service
+ *     worker (heartbeat, tab events, messages) and the extension pages
+ *     (settings, import, reset) all write the same key concurrently; without
+ *     the lock, overlapping writers silently drop each other's changes. In the
+ *     browser the lock is a Web Lock — shared by every context of the
+ *     extension origin — with an in-process FIFO queue as the fallback.
+ *   - Mutation callbacks must not call back into the store (the lock is not
+ *     re-entrant); they receive the loaded data and edit it in place.
  */
 
 import {
@@ -23,12 +31,15 @@ import {
   type TrackingState,
 } from './types';
 import { dayKey, prevDayKey } from './time';
+import { isValidHostname } from './urls';
 
 export const DATA_KEY = 'tabah:data';
 export const TRACKING_KEY = 'tabah:tracking';
 
 /** How many days of history to retain (storage hygiene). */
 const MAX_RETAINED_DAYS = 400;
+/** Longest possible local day (DST fall-back) — the per-day sanity ceiling. */
+const MAX_DAY_MS = 25 * 3_600_000;
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -81,6 +92,17 @@ function isDayKey(v: unknown): v is string {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 }
 
+/** Keys that are safe to use on a plain object (no prototype mutation). */
+function isSafeKey(key: string): boolean {
+  return (
+    key.length > 0 &&
+    key.length <= 64 &&
+    key !== '__proto__' &&
+    key !== 'constructor' &&
+    key !== 'prototype'
+  );
+}
+
 function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 }
@@ -94,17 +116,30 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   if (!isRecord(raw)) return null;
   const byDomain: Record<string, DayStats['byDomain'][string]> = {};
   const domains = isRecord(raw.byDomain) ? raw.byDomain : {};
-  for (const [domain, stats] of Object.entries(domains)) {
-    if (!isRecord(stats) || typeof domain !== 'string' || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) continue;
-    byDomain[domain] = {
+  for (const [key, stats] of Object.entries(domains)) {
+    // Same hostname rule the tracker records with (punycode TLDs, intranet
+    // hosts…) — a stricter check here used to drop recorded time on reload.
+    const domain = key.toLowerCase();
+    if (!isRecord(stats) || !isValidHostname(domain)) continue;
+    const entry = {
       domain,
-      ms: num(stats.ms, 0, 0, 24 * 3_600_000),
+      ms: num(stats.ms, 0, 0, MAX_DAY_MS),
       visits: num(stats.visits, 0, 0, 100_000),
       firstVisit: num(stats.firstVisit, 0),
       lastVisit: num(stats.lastVisit, 0),
     };
+    const existing = byDomain[domain];
+    if (existing) {
+      // Case variants of one host (hand-edited / foreign files) merge.
+      existing.ms = Math.min(MAX_DAY_MS, existing.ms + entry.ms);
+      existing.visits += entry.visits;
+      existing.firstVisit = Math.min(existing.firstVisit, entry.firstVisit);
+      existing.lastVisit = Math.max(existing.lastVisit, entry.lastVisit);
+    } else {
+      byDomain[domain] = entry;
+    }
   }
-  const totalMs = num(raw.totalMs, 0, 0, 24 * 3_600_000);
+  const totalMs = num(raw.totalMs, 0, 0, MAX_DAY_MS);
   return {
     date,
     totalMs,
@@ -123,7 +158,9 @@ function sanitizeSettings(raw: unknown): Settings {
       ? raw.excludedSites.filter((s): s is string => typeof s === 'string').slice(0, 500)
       : d.excludedSites,
     roastIntensity:
-      intensity === 'gentle' || intensity === 'savage' || intensity === 'nuclear' ? intensity : d.roastIntensity,
+      intensity === 'gentle' || intensity === 'savage' || intensity === 'nuclear'
+        ? intensity
+        : d.roastIntensity,
     achievementNotifications: bool(raw.achievementNotifications, d.achievementNotifications),
     theme: raw.theme === 'light' ? 'light' : d.theme,
   };
@@ -135,6 +172,9 @@ function sanitizeProfile(raw: unknown): Profile {
   const achievements: Profile['achievements'] = {};
   if (isRecord(raw.achievements)) {
     for (const [id, state] of Object.entries(raw.achievements)) {
+      // Ids become object keys: never accept prototype-shaped keys from an
+      // imported or hand-edited file.
+      if (!isSafeKey(id)) continue;
       if (isRecord(state) && typeof state.unlockedAt === 'number') {
         achievements[id] = { unlockedAt: state.unlockedAt, seen: bool(state.seen, false) };
       }
@@ -146,7 +186,7 @@ function sanitizeProfile(raw: unknown): Profile {
     ? challengesRaw.items
         .filter(
           (c): c is { id: string; status: string; completedAt?: unknown } =>
-            isRecord(c) && typeof c.id === 'string',
+            isRecord(c) && typeof c.id === 'string' && isSafeKey(c.id),
         )
         .map((c) => ({
           id: c.id,
@@ -219,7 +259,10 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 1 → 2 (v1.7.0): profile gains the explicit `dailyBonusDay` stamp.
   // v1 stores simply never had the key — default it to null ("no bonus
   // awarded yet"); the engine writes it from then on and it round-trips.
-  1: (data) => ({ ...data, profile: { ...data.profile, dailyBonusDay: data.profile.dailyBonusDay ?? null } }),
+  1: (data) => ({
+    ...data,
+    profile: { ...data.profile, dailyBonusDay: data.profile.dailyBonusDay ?? null },
+  }),
 };
 
 export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
@@ -256,7 +299,11 @@ export function migrateData(raw: unknown, now: number = Date.now()): TabahData {
 // ---------------------------------------------------------------------------
 
 /** Drop days older than the retention window. Mutates `days` in place. */
-export function pruneOldDays(days: Record<string, DayStats>, todayKey: string, maxDays = MAX_RETAINED_DAYS): void {
+export function pruneOldDays(
+  days: Record<string, DayStats>,
+  todayKey: string,
+  maxDays = MAX_RETAINED_DAYS,
+): void {
   const keys = Object.keys(days).sort();
   const excess = keys.length - maxDays;
   if (excess <= 0) return;
@@ -268,6 +315,62 @@ export function pruneOldDays(days: Record<string, DayStats>, todayKey: string, m
 // ---------------------------------------------------------------------------
 // Storage access
 // ---------------------------------------------------------------------------
+
+/**
+ * Runs `task` while holding the named exclusive lock. Implementations must
+ * release the lock whether `task` resolves or rejects.
+ */
+export type LockFn = <T>(name: string, task: () => Promise<T>) => Promise<T>;
+
+const inProcessQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * FIFO lock within one JavaScript realm. Used where Web Locks are unavailable
+ * (unit tests, the static demo page). A failed task never wedges the queue.
+ */
+export const inProcessLock: LockFn = <T>(name: string, task: () => Promise<T>): Promise<T> => {
+  const previous = inProcessQueues.get(name) ?? Promise.resolve();
+  const run = previous.then(
+    () => task(),
+    () => task(),
+  );
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  inProcessQueues.set(name, tail);
+  void tail.then(() => {
+    if (inProcessQueues.get(name) === tail) inProcessQueues.delete(name);
+  });
+  return run;
+};
+
+interface WebLockManager {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Web Locks (`navigator.locks`) are shared by the service worker and every
+ * extension page of the same origin, so they serialize writers ACROSS
+ * contexts — exactly the popup/dashboard-vs-worker race. Falls back to the
+ * in-process queue where the API does not exist.
+ */
+export function defaultLock(): LockFn {
+  const locks = (globalThis as { navigator?: { locks?: WebLockManager } }).navigator?.locks;
+  if (locks && typeof locks.request === 'function') {
+    return <T>(name: string, task: () => Promise<T>) => locks.request<T>(name, task);
+  }
+  return inProcessLock;
+}
+
+export interface MutateOptions {
+  /**
+   * Tracking state to persist in the SAME storage write as the data. The
+   * tracker uses this so credited time and the advanced segment start can
+   * never be split by a worker termination (which would re-credit the window).
+   */
+  trackingState?: TrackingState;
+}
 
 export interface StorageLike {
   get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>>;
@@ -283,6 +386,7 @@ export class TabahStore {
   constructor(
     private readonly storage: StorageLike,
     private readonly now: () => number = Date.now,
+    private readonly lock: LockFn = defaultLock(),
   ) {}
 
   async load(): Promise<TabahData> {
@@ -290,19 +394,37 @@ export class TabahStore {
     return migrateData(raw[DATA_KEY], this.now());
   }
 
+  /**
+   * Replace the stored document with `data`. Prefer {@link mutate}: a plain
+   * save of data loaded earlier overwrites anything written in between.
+   */
   async save(data: TabahData): Promise<void> {
+    await this.lock(DATA_KEY, () => this.write(data));
+  }
+
+  /**
+   * Transactional read-modify-write: load → `fn` edits in place → save, all
+   * under the data lock. If `fn` throws, nothing is written.
+   */
+  async mutate(
+    fn: (data: TabahData) => void | Promise<void>,
+    options: MutateOptions = {},
+  ): Promise<TabahData> {
+    return this.lock(DATA_KEY, async () => {
+      const data = await this.load();
+      await fn(data);
+      await this.write(data, options.trackingState);
+      return data;
+    });
+  }
+
+  private async write(data: TabahData, trackingState?: TrackingState): Promise<void> {
     data.version = SCHEMA_VERSION;
     data.meta.lastWriteAt = this.now();
     pruneOldDays(data.days, dayKey(this.now()));
-    await this.storage.set({ [DATA_KEY]: data });
-  }
-
-  /** Atomic read-modify-write with a mutation callback. */
-  async mutate(fn: (data: TabahData) => void | Promise<void>): Promise<TabahData> {
-    const data = await this.load();
-    await fn(data);
-    await this.save(data);
-    return data;
+    const items: Record<string, unknown> = { [DATA_KEY]: data };
+    if (trackingState) items[TRACKING_KEY] = trackingState;
+    await this.storage.set(items);
   }
 
   async loadTrackingState(): Promise<TrackingState | null> {
@@ -317,6 +439,8 @@ export class TabahStore {
       paused: bool(value.paused, false),
     };
     if (state.segmentStart <= 0) return null;
+    const recent = sanitizeRecentCredits(value.recentCredits);
+    if (recent.length > 0) state.recentCredits = recent;
     return state;
   }
 
@@ -328,14 +452,29 @@ export class TabahStore {
     await this.storage.remove(TRACKING_KEY);
   }
 
-  /** Wipe all usage data but keep settings. */
-  async resetUsage(data: TabahData): Promise<TabahData> {
-    data.days = {};
-    data.profile = defaultProfile();
-    await this.save(data);
+  /** Wipe all usage data (days, XP, streaks, achievements) but keep settings. */
+  async resetUsage(): Promise<TabahData> {
+    const data = await this.mutate((d) => {
+      d.days = {};
+      d.profile = defaultProfile();
+    });
     await this.clearTrackingState();
     return data;
   }
+}
+
+/** Defensive read of the tracker's retractable-credit log (see Tracker). */
+function sanitizeRecentCredits(raw: unknown): NonNullable<TrackingState['recentCredits']> {
+  if (!Array.isArray(raw)) return [];
+  const out: NonNullable<TrackingState['recentCredits']> = [];
+  for (const entry of raw.slice(0, 16)) {
+    if (!isRecord(entry) || typeof entry.domain !== 'string') continue;
+    const start = num(entry.start, -1);
+    const end = num(entry.end, -1);
+    if (start <= 0 || end <= start) continue;
+    out.push({ domain: entry.domain, start, end });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

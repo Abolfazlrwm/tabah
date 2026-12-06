@@ -26,6 +26,20 @@
  *     never leak into stats.
  *   - While paused (idle / no focused Chrome window) segments credit zero.
  *
+ * CONCURRENCY
+ *   Chrome delivers events concurrently (alarm, tab, window, idle and popup
+ *   messages all run async handlers interleaved). Every public transition is
+ *   therefore serialized through one queue, and each transition commits the
+ *   credited time, gamification and the advanced tracking state in a SINGLE
+ *   storage write — so neither an overlapping event nor a worker termination
+ *   between two writes can book the same window twice.
+ *
+ * IDLE LATENCY
+ *   `chrome.idle` reports `idle` only after the detection interval has
+ *   elapsed without input, so the user really stopped one full interval
+ *   earlier. With `idleThresholdMs` set, an idle transition credits nothing
+ *   past that point and takes back time already credited inside it.
+ *
  * This class contains NO chrome.* calls. The service worker shell
  * (background/index.ts) queries tabs/windows/idle and feeds domains in; that
  * keeps the state machine 100% unit-testable.
@@ -43,6 +57,10 @@ export const SEGMENT_CAP_MS = 120_000;
 export const EVENT_GRACE_MS = 90_000;
 /** Streaks and "tracked day" counters need at least this much time. */
 export const MIN_TRACKED_DAY_MS = 60_000;
+/** chrome.idle detection interval the service worker configures (Chrome's minimum is 15s). */
+export const IDLE_DETECTION_MS = 60_000;
+/** Upper bound on the retractable-credit log (a 60s window holds ~3 heartbeats). */
+const MAX_RECENT_CREDITS = 16;
 
 export interface FlushResult {
   /** Total ms credited by this flush (across all days). */
@@ -53,15 +71,38 @@ export interface FlushResult {
   unlocked: string[];
   /** Whether the engine is currently paused (idle/unfocused/disabled). */
   paused: boolean;
+  /** Ms of previously credited time taken back by an idle transition. */
+  retractedMs?: number;
 }
 
 export interface TrackerOptions {
   now?: () => number;
   segmentCapMs?: number;
   eventGraceMs?: number;
+  /**
+   * How long the user has already been inactive when an `idle` event arrives
+   * (the chrome.idle detection interval). 0 = trust the event time as-is.
+   */
+  idleThresholdMs?: number;
 }
 
 const EMPTY_FLUSH: FlushResult = { creditedMs: 0, touchedDays: [], unlocked: [], paused: true };
+
+export type IdleState = 'active' | 'idle' | 'locked';
+
+interface CommitPlan {
+  reason: 'alarm' | 'event' | 'final';
+  /** Credit may not extend past this instant (idle latency). */
+  creditCutoff?: number;
+  /** Retract credited time after this instant (idle latency). */
+  retractAfter?: number;
+  /** Extra in-transaction edits (visit counting). */
+  extra?: (data: TabahData) => void;
+  /** Tracking state to adopt after the flush (defaults to the advanced segment). */
+  next?: (flushed: TrackingState) => TrackingState;
+  /** Run the gamification hook (skipped when there was no prior state). */
+  gamify: boolean;
+}
 
 export class Tracker {
   private state: TrackingState | null = null;
@@ -70,6 +111,9 @@ export class Tracker {
     trackingEnabled: true,
   };
   private readonly opts: Required<TrackerOptions>;
+  /** Tail of the transition queue — every public transition runs after it. */
+  private queue: Promise<unknown> = Promise.resolve();
+  private postFlushHook: ((data: TabahData, now: number) => string[]) | null = null;
 
   constructor(
     private readonly store: TabahStore,
@@ -79,6 +123,7 @@ export class Tracker {
       now: options.now ?? (() => Date.now()),
       segmentCapMs: options.segmentCapMs ?? SEGMENT_CAP_MS,
       eventGraceMs: options.eventGraceMs ?? EVENT_GRACE_MS,
+      idleThresholdMs: Math.max(0, options.idleThresholdMs ?? 0),
     };
   }
 
@@ -96,8 +141,14 @@ export class Tracker {
     return this.state;
   }
 
-  private async persistState(): Promise<void> {
-    if (this.state) await this.store.saveTrackingState(this.state);
+  /** Run `task` after every previously queued transition has settled. */
+  private serial<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(
+      () => task(),
+      () => task(),
+    );
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   // -------------------------------------------------------------------------
@@ -109,147 +160,275 @@ export class Tracker {
    * Flushes the previous segment, starts a new one on `rawDomain`.
    * `rawDomain` may be null (new tab page, non-trackable URL, …).
    */
-  async setActive(rawDomain: string | null): Promise<FlushResult> {
+  setActive(rawDomain: string | null): Promise<FlushResult> {
+    return this.serial(() => this.activate(rawDomain));
+  }
+
+  /**
+   * Re-sync with the tab that is really active. Switches segments when the
+   * domain changed or the tracker was paused; otherwise only refreshes the
+   * activity evidence. Atomic — the check and the transition cannot be split
+   * by a concurrent event.
+   */
+  syncActive(rawDomain: string | null, idleState: IdleState = 'active'): Promise<FlushResult> {
+    return this.serial(async () => {
+      // chrome.idle only fires on TRANSITIONS: once the user is idle, a tab
+      // event (auto-refresh, autoplay, a script opening a tab) must not resume
+      // accrual while nobody is at the keyboard.
+      if (idleState !== 'active') return this.pauseFor(idleState);
+      const state = await this.getTrackingState();
+      const domain = this.filterDomain(rawDomain);
+      if (!state || state.paused || state.activeDomain !== domain) return this.activate(rawDomain);
+      return this.commit(state, { reason: 'event', gamify: true });
+    });
+  }
+
+  /**
+   * Heartbeat with the current system idle state. Active → credit the open
+   * segment (as flush('alarm')); idle/locked → pause, so a missed or
+   * out-of-order idle event can never leave the tracker accruing while away.
+   */
+  heartbeat(idleState: IdleState = 'active'): Promise<FlushResult> {
+    return this.serial(async () => {
+      const state = await this.getTrackingState();
+      if (!state) return EMPTY_FLUSH;
+      if (idleState !== 'active' && !state.paused) return this.pauseFor(idleState);
+      return this.commit(state, { reason: 'alarm', gamify: true });
+    });
+  }
+
+  /** Browser window lost focus (another app took over, all Chrome minimized). */
+  handleFocusLost(): Promise<FlushResult> {
+    return this.serial(() => this.pause());
+  }
+
+  /** Chrome window regained focus; `rawDomain` is the focused window's active tab. */
+  handleFocusGained(rawDomain: string | null): Promise<FlushResult> {
+    return this.setActive(rawDomain);
+  }
+
+  /** Idle state changed. `idle`/`locked` pause accrual, `active` resumes. */
+  handleIdleChanged(idleState: IdleState, rawDomain: string | null): Promise<FlushResult> {
+    return this.serial(() => {
+      if (idleState === 'active') return this.activate(rawDomain);
+      return this.pauseFor(idleState);
+    });
+  }
+
+  /** Browser just started (fresh session). Recover state, credit leftovers. */
+  handleBrowserStartup(): Promise<FlushResult> {
+    return this.serial(async () => {
+      const state = await this.getTrackingState();
+      const now = this.opts.now();
+      const parked = this.parkedState(now);
+      if (!state) {
+        this.state = parked;
+        await this.store.saveTrackingState(parked);
+        return { ...EMPTY_FLUSH, paused: true };
+      }
+      // Credit any evidence-backed remainder of the previous session, then
+      // park until the first real event resolves a tab.
+      const flushed = await this.commit(state, {
+        reason: 'event',
+        gamify: true,
+        next: () => parked,
+      });
+      return { ...flushed, paused: true };
+    });
+  }
+
+  /**
+   * Heartbeat / explicit flush. Credits the open segment (if any), runs
+   * post-flush gamification, and persists everything in one write.
+   */
+  flush(reason: 'alarm' | 'event' | 'final'): Promise<FlushResult> {
+    return this.serial(async () => {
+      const state = await this.getTrackingState();
+      if (!state) return EMPTY_FLUSH;
+      return this.commit(state, { reason, gamify: true });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Transition bodies — only ever called inside serial()
+  // -------------------------------------------------------------------------
+
+  private async activate(rawDomain: string | null): Promise<FlushResult> {
     const now = this.opts.now();
-    await this.getTrackingState();
+    const prev = await this.getTrackingState();
     const domain = this.filterDomain(rawDomain);
-    const prev = this.state;
-
-    const flushed = await this.flush('event');
-    if (!prev || prev.activeDomain !== domain || prev.paused) {
-      await this.recordVisit(domain, now);
-    }
-
-    this.state = {
+    const countsAsVisit = !prev || prev.activeDomain !== domain || prev.paused;
+    const next: TrackingState = {
       activeDomain: domain,
       segmentStart: now,
       lastFlushAt: now,
       lastEventAt: now,
       paused: false,
     };
-    await this.persistState();
-    return flushed;
-  }
+    const extra = countsAsVisit
+      ? (data: TabahData) => this.recordVisit(data, domain, now)
+      : undefined;
 
-  /** Browser window lost focus (another app took over, all Chrome minimized). */
-  async handleFocusLost(): Promise<FlushResult> {
-    const now = this.opts.now();
-    await this.getTrackingState();
-    if (this.state && !this.state.paused) {
-      const flushed = await this.flush('event');
-      this.state = {
-        activeDomain: null,
-        segmentStart: now,
-        lastFlushAt: now,
-        lastEventAt: now,
-        paused: true,
-      };
-      await this.persistState();
-      return flushed;
+    if (!prev) {
+      // Nothing to flush yet: record the visit and the new segment together.
+      await this.store.mutate((data) => extra?.(data), { trackingState: next });
+      this.state = next;
+      return EMPTY_FLUSH;
     }
-    if (this.state) {
-      this.state.lastEventAt = now;
-      await this.persistState();
-    }
-    return { ...EMPTY_FLUSH, paused: true };
+    return this.commit(prev, { reason: 'event', gamify: true, extra, next: () => next });
   }
 
-  /** Chrome window regained focus; `rawDomain` is the focused window's active tab. */
-  async handleFocusGained(rawDomain: string | null): Promise<FlushResult> {
-    return this.setActive(rawDomain);
-  }
-
-  /** Idle state changed. `idle`/`locked` pause accrual, `active` resumes. */
-  async handleIdleChanged(idleState: 'active' | 'idle' | 'locked', rawDomain: string | null): Promise<FlushResult> {
-    if (idleState === 'active') return this.setActive(rawDomain);
-    // The OS reports idle after the threshold; the user may have been active
-    // for part of the current segment — flush credits what we know.
-    return this.handleFocusLost();
-  }
-
-  /** Browser just started (fresh session). Recover state, credit leftovers. */
-  async handleBrowserStartup(): Promise<FlushResult> {
-    await this.getTrackingState();
-    // Credit any evidence-backed remainder of the previous session…
-    const flushed = await this.flush('event');
-    // …then park in paused state until the first real event resolves a tab.
+  private async pause(idleSince?: number): Promise<FlushResult> {
+    const state = await this.getTrackingState();
     const now = this.opts.now();
-    this.state = {
+    if (!state) return { ...EMPTY_FLUSH, paused: true };
+    if (state.paused) {
+      const touched: TrackingState = { ...state, lastEventAt: now };
+      await this.store.saveTrackingState(touched);
+      this.state = touched;
+      return { ...EMPTY_FLUSH, paused: true };
+    }
+    return this.commit(state, {
+      reason: 'event',
+      gamify: true,
+      creditCutoff: idleSince,
+      retractAfter: idleSince,
+      next: () => this.parkedState(now),
+    });
+  }
+
+  /** `idle` arrives one detection interval after the last input; `locked`
+   *  fires at the moment of locking, so only `idle` is back-dated. */
+  private pauseFor(idleState: Exclude<IdleState, 'active'>): Promise<FlushResult> {
+    const idleSince =
+      idleState === 'idle' ? this.opts.now() - this.opts.idleThresholdMs : undefined;
+    return this.pause(idleSince);
+  }
+
+  private parkedState(now: number): TrackingState {
+    return {
       activeDomain: null,
       segmentStart: now,
       lastFlushAt: now,
       lastEventAt: now,
       paused: true,
     };
-    await this.persistState();
-    return { ...flushed, paused: true };
   }
 
   /**
-   * Heartbeat / explicit flush. Credits the open segment (if any), runs
-   * post-flush gamification, and persists everything.
+   * Credit the open segment, optionally retract idle time, apply extra edits,
+   * run gamification and persist data + tracking state in ONE write. The
+   * in-memory state only advances once that write succeeded, so a failed
+   * write is retried by the next transition instead of being lost or doubled.
    */
-  async flush(reason: 'alarm' | 'event' | 'final'): Promise<FlushResult> {
+  private async commit(state: TrackingState, plan: CommitPlan): Promise<FlushResult> {
     const now = this.opts.now();
-    await this.getTrackingState();
-    const state = this.state;
 
-    if (!state) return EMPTY_FLUSH;
-
-    let creditedMs = 0;
-    const touchedDays: string[] = [];
-
+    // ---- credit (pure computation over the current segment) --------------
+    let credit = 0;
+    let creditEnd = now;
+    const domain = state.activeDomain;
     if (
-      state.activeDomain &&
+      domain &&
       !state.paused &&
       this.settingsCache.trackingEnabled &&
-      !isExcluded(state.activeDomain, this.settingsCache.excludedSites)
+      !isExcluded(domain, this.settingsCache.excludedSites)
     ) {
-      // Never credit past the last evidence of activity, and never more than
-      // the segment cap (guards against sleep, crash, suspended alarms).
-      const evidenceEnd = state.lastEventAt + this.opts.eventGraceMs;
-      const creditEnd = Math.min(now, evidenceEnd);
-      const raw = creditEnd - state.segmentStart;
-      const credit = Math.min(Math.max(raw, 0), this.opts.segmentCapMs);
-      if (credit > 0) {
-        const parts = splitAcrossDays(state.segmentStart, credit);
-        await this.store.mutate((data) => {
-          for (const part of parts) {
-            this.creditDay(data, part.day, state.activeDomain as string, part.ms, creditEnd);
-            touchedDays.push(part.day);
-            creditedMs += part.ms;
-          }
-        });
+      // Never credit past the last evidence of activity, nor past an idle
+      // cutoff, and never more than the segment cap (guards against sleep,
+      // crash, suspended alarms).
+      creditEnd = Math.min(
+        now,
+        state.lastEventAt + this.opts.eventGraceMs,
+        plan.creditCutoff ?? Infinity,
+      );
+      credit = Math.min(Math.max(creditEnd - state.segmentStart, 0), this.opts.segmentCapMs);
+    }
+    const parts = credit > 0 && domain ? splitAcrossDays(state.segmentStart, credit) : [];
+
+    // ---- retraction (idle latency) -----------------------------------------
+    const retractions: { domain: string; start: number; end: number }[] = [];
+    if (plan.retractAfter !== undefined) {
+      for (const entry of state.recentCredits ?? []) {
+        const start = Math.max(entry.start, plan.retractAfter);
+        if (entry.end > start) retractions.push({ domain: entry.domain, start, end: entry.end });
       }
     }
 
-    state.lastFlushAt = now;
-    state.lastEventAt = now;
+    // ---- next tracking state -------------------------------------------------
     // CRITICAL: the segment is consumed whether or not it credited anything —
     // this is what makes flush idempotent (no double-counting on the next
     // heartbeat, and paused periods can never leak in later).
-    state.segmentStart = now;
-    if (reason === 'final') state.paused = true;
-    await this.persistState();
+    const advanced: TrackingState = {
+      ...state,
+      segmentStart: now,
+      lastFlushAt: now,
+      lastEventAt: now,
+      paused: plan.reason === 'final' ? true : state.paused,
+    };
+    const next = plan.next ? plan.next(advanced) : advanced;
+    next.recentCredits = this.nextRecentCredits(state, plan, domain, credit, now);
+    if (next.recentCredits.length === 0) delete next.recentCredits;
 
-    // Gamification runs after time is committed.
+    // ---- one transactional write --------------------------------------------
+    const touchedDays: string[] = [];
+    let creditedMs = 0;
+    let retractedMs = 0;
     let unlocked: string[] = [];
-    await this.store.mutate((data) => {
-      unlocked = this.runPostFlush(data, now);
-    });
-    return { creditedMs, touchedDays, unlocked, paused: state.paused };
+    await this.store.mutate(
+      (data) => {
+        for (const part of parts) {
+          this.creditDay(data, part.day, domain as string, part.ms, creditEnd);
+          touchedDays.push(part.day);
+          creditedMs += part.ms;
+        }
+        for (const r of retractions)
+          retractedMs += this.debit(data, r.domain, r.start, r.end - r.start);
+        plan.extra?.(data);
+        // Gamification runs after time is committed (same transaction).
+        if (plan.gamify) unlocked = this.runPostFlush(data, now);
+      },
+      { trackingState: next },
+    );
+    this.state = next;
+
+    const result: FlushResult = { creditedMs, touchedDays, unlocked, paused: advanced.paused };
+    if (retractedMs > 0) result.retractedMs = retractedMs;
+    return result;
+  }
+
+  /** Keep only credits that a future idle event could still need to retract. */
+  private nextRecentCredits(
+    state: TrackingState,
+    plan: CommitPlan,
+    domain: string | null,
+    credit: number,
+    now: number,
+  ): NonNullable<TrackingState['recentCredits']> {
+    // An idle transition consumed the log; no threshold means nothing to keep.
+    if (plan.retractAfter !== undefined || this.opts.idleThresholdMs <= 0) return [];
+    const horizon = now - this.opts.idleThresholdMs;
+    const log = (state.recentCredits ?? []).filter((e) => e.end > horizon);
+    if (credit > 0 && domain)
+      log.push({ domain, start: state.segmentStart, end: state.segmentStart + credit });
+    return log.slice(-MAX_RECENT_CREDITS);
   }
 
   // -------------------------------------------------------------------------
   // Day accounting
   // -------------------------------------------------------------------------
 
-  private creditDay(data: TabahData, day: string, domain: string, ms: number, at: number): void {
+  private ensureDay(data: TabahData, day: string): TabahData['days'][string] {
     let d = data.days[day];
     if (!d) {
       d = { date: day, totalMs: 0, visitCount: 0, byDomain: {} };
       data.days[day] = d;
     }
+    return d;
+  }
+
+  private creditDay(data: TabahData, day: string, domain: string, ms: number, at: number): void {
+    const d = this.ensureDay(data, day);
     d.totalMs += ms;
     let site = d.byDomain[domain];
     if (!site) {
@@ -260,24 +439,32 @@ export class Tracker {
     site.lastVisit = at;
   }
 
-  private async recordVisit(domain: string | null, at: number): Promise<void> {
+  /** Take back `ms` of time booked to `domain` from `start`. Returns ms removed. */
+  private debit(data: TabahData, domain: string, start: number, ms: number): number {
+    let removed = 0;
+    for (const part of splitAcrossDays(start, ms)) {
+      const d = data.days[part.day];
+      const site = d?.byDomain[domain];
+      if (!d || !site) continue;
+      const take = Math.min(part.ms, site.ms, d.totalMs);
+      site.ms -= take;
+      d.totalMs -= take;
+      removed += take;
+    }
+    return removed;
+  }
+
+  private recordVisit(data: TabahData, domain: string | null, at: number): void {
     if (!domain || isExcluded(domain, this.settingsCache.excludedSites)) return;
-    const today = dayKey(at);
-    await this.store.mutate((data) => {
-      let d = data.days[today];
-      if (!d) {
-        d = { date: today, totalMs: 0, visitCount: 0, byDomain: {} };
-        data.days[today] = d;
-      }
-      let site = d.byDomain[domain];
-      if (!site) {
-        site = { domain, ms: 0, visits: 0, firstVisit: at, lastVisit: at };
-        d.byDomain[domain] = site;
-      }
-      site.visits += 1;
-      d.visitCount += 1;
-      site.lastVisit = at;
-    });
+    const d = this.ensureDay(data, dayKey(at));
+    let site = d.byDomain[domain];
+    if (!site) {
+      site = { domain, ms: 0, visits: 0, firstVisit: at, lastVisit: at };
+      d.byDomain[domain] = site;
+    }
+    site.visits += 1;
+    d.visitCount += 1;
+    site.lastVisit = at;
   }
 
   private filterDomain(rawDomain: string | null): string | null {
@@ -292,13 +479,10 @@ export class Tracker {
   // -------------------------------------------------------------------------
 
   /**
-   * Runs gamification over freshly-committed data. Imported into the Tracker
-   * via a callback so the gamification module stays UI/storage agnostic.
-   * Returns achievement ids unlocked now.
+   * Register the gamification post-flush hook (dependency injection keeps the
+   * gamification module UI/storage agnostic). The hook mutates the data in
+   * the flush transaction and returns achievement ids unlocked now.
    */
-  private postFlushHook: ((data: TabahData, now: number) => string[]) | null = null;
-
-  /** Register the gamification post-flush hook (dependency injection). */
   setPostFlushHook(hook: (data: TabahData, now: number) => string[]): void {
     this.postFlushHook = hook;
   }

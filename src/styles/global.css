@@ -11,7 +11,11 @@
   }
   body {
     @apply text-body;
-    background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgb(var(--c-primary) / 0.07), transparent);
+    background-image: radial-gradient(
+      ellipse 80% 50% at 50% -10%,
+      rgb(var(--c-primary) / 0.07),
+      transparent
+    );
   }
   /* Film-grain overlay — the "authored, not flat-AI" texture. Data-URI SVG,
      no network, imperceptible on small text but kills the sterile look. */
@@ -90,15 +94,33 @@
     opacity: 0;
     animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
-  .stagger > *:nth-child(1) { animation-delay: 0ms; }
-  .stagger > *:nth-child(2) { animation-delay: 40ms; }
-  .stagger > *:nth-child(3) { animation-delay: 80ms; }
-  .stagger > *:nth-child(4) { animation-delay: 120ms; }
-  .stagger > *:nth-child(5) { animation-delay: 160ms; }
-  .stagger > *:nth-child(6) { animation-delay: 200ms; }
-  .stagger > *:nth-child(7) { animation-delay: 240ms; }
-  .stagger > *:nth-child(8) { animation-delay: 280ms; }
-  .stagger > *:nth-child(n + 9) { animation-delay: 320ms; }
+  .stagger > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .stagger > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .stagger > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .stagger > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .stagger > *:nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .stagger > *:nth-child(6) {
+    animation-delay: 200ms;
+  }
+  .stagger > *:nth-child(7) {
+    animation-delay: 240ms;
+  }
+  .stagger > *:nth-child(8) {
+    animation-delay: 280ms;
+  }
+  .stagger > *:nth-child(n + 9) {
+    animation-delay: 320ms;
+  }
 }
 
 @keyframes rise {

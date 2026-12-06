@@ -38,7 +38,7 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'stay-under',
     title: 'Stay under {target} today',
-    description: 'Beat your own pace. 80% of yesterday, rounded kindly. Certified at day\'s end.',
+    description: "Beat your own pace. 80% of yesterday, rounded kindly. Certified at day's end.",
     unit: 'ms',
     target: (yesterday) => {
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return 2 * MS.hour;
@@ -49,7 +49,7 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'beat-yesterday',
     title: 'End today under {target}',
-    description: 'Less time than yesterday. Certified at day\'s end.',
+    description: "Less time than yesterday. Certified at day's end.",
     unit: 'ms',
     target: (yesterday) => {
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return null;
@@ -60,7 +60,7 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'no-binge',
     title: 'Keep every site under {target}',
-    description: 'No single site may eat your whole day. Certified at day\'s end.',
+    description: "No single site may eat your whole day. Certified at day's end.",
     unit: 'ms',
     target: (yesterday) => {
       const top = topDomain(yesterday);
@@ -77,7 +77,7 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'focus-sites',
     title: 'Visit {target} sites or fewer',
-    description: 'A quiet day across the whole internet. Certified at day\'s end.',
+    description: "A quiet day across the whole internet. Certified at day's end.",
     unit: 'count',
     target: () => 6,
     check: (today, target, lateInDay) =>
@@ -86,13 +86,14 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'no-tab-storm',
     title: 'Fewer than {target} tab switches',
-    description: 'Your tabs called. They want a break. Certified at day\'s end.',
+    description: "Your tabs called. They want a break. Certified at day's end.",
     unit: 'count',
     target: (yesterday) => {
       const base = yesterday?.visitCount ?? 0;
       return Math.min(60, Math.max(12, base + 5));
     },
-    check: (today, target, lateInDay) => lateInDay && today.totalMs >= 30 * MS.minute && today.visitCount < target,
+    check: (today, target, lateInDay) =>
+      lateInDay && today.totalMs >= 30 * MS.minute && today.visitCount < target,
   },
 ];
 

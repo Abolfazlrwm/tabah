@@ -24,7 +24,7 @@ npm run build && npm run verify   # production build + dist validation
 - Branch from `main`, keep PRs focused, and follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(tracking): …`, `fix(storage): …`, `test(roast): …`).
 - Tests are mandatory for anything touching `src/core/` or `src/background/`. If you add a persisted-field, bump the schema version and add a migration in `src/core/storage.ts` — plus a test.
 - New UI should reuse the design tokens in `src/styles/tokens.css` / `tailwind.config.ts` rather than raw hex values, and must have loading, empty and error states.
-- CI runs on every push and PR (typecheck · lint · tests with coverage · build · verify). A green checkmark is required to merge.
+- CI runs on every PR and push to `main` (typecheck · lint · format check · tests with coverage floors · build · verify · real-browser smoke, a11y and e2e). Run `npm run format` before committing. A green checkmark is required to merge.
 - Please note that this project is released with a [Code of Conduct](CODE_OF_CONDUCT.md) — by participating you agree to uphold it.
 
 ## Releases

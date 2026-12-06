@@ -80,6 +80,8 @@ function budget(label: string, fn: () => void, limitMs: number): void {
   const t0 = performance.now();
   fn();
   const took = performance.now() - t0;
+  // Timings are the point of this suite — surfacing them in the run log is intentional.
+  // eslint-disable-next-line no-console
   console.log(`perf: ${label} — ${took.toFixed(1)}ms (budget ${limitMs}ms)`);
   expect(took).toBeLessThanOrEqual(limitMs);
 }

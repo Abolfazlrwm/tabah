@@ -4,6 +4,42 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-06
+
+An engineering-audit release: tracking accuracy and data-integrity fixes found by reproducing real race conditions, a new privacy control, and a real-browser end-to-end gate. No schema change; existing data loads unchanged.
+
+### Added
+- **Erase a site's history** (Settings → Excluded websites): an opt-in "Also erase this site's past data" checkbox, behind a confirmation dialog, removes every stored entry for the host and its subdomains and reduces day totals to match. Previously exclusions only stopped future tracking, and the only way to remove a sensitive site from history was to wipe everything.
+- **Paste a link to exclude it**: the exclusion box accepts full URLs, hosts with ports/paths, `www.` prefixes and internationalized names (normalized to the punycode form the tracker records). "Invalid" and "already excluded" get distinct messages; results are announced to screen readers.
+- **End-to-end test in a real browser** (`npm run e2e`, in CI): browses a real host, asserts the time lands in `chrome.storage.local` with no path/query stored, checks idle behavior, and drives exclude & erase through the UI.
+- **Accessibility audit covers the Settings tab** in both themes, and is now deterministic (see Fixed).
+- `PW_CHANNEL=msedge` lets `smoke`/`a11y`/`e2e` run against an installed Chromium-based browser where Playwright's download is unavailable.
+
+### Fixed
+- **Lost updates between the worker and the dashboard**: `TabahStore.mutate()` was a plain load/modify/save, so overlapping writers (heartbeat, tab events, settings, import, reset) silently dropped each other's changes — 10 concurrent mutations kept 1. All read-modify-writes now hold a Web Lock shared by every extension context.
+- **Double-counted time**: an alarm racing a tab event could book the same window repeatedly (3 overlapping flushes credited 90 s for a 30 s window). Tracker transitions are serialized, and each commits time, gamification and tracking state in one write (previously three), so a worker termination between writes can no longer re-credit a window.
+- **Tracking resumed while you were away**: once paused for idle, tab events (autoplay, auto-refreshing pages) resumed accrual because `chrome.idle` only fires on transitions — a video left playing overnight could accrue hours. The current idle state is now checked on every resync and heartbeat.
+- **Idle periods over-counted up to 60 s**: `idle` arrives a full detection interval after the last input; idle transitions are now back-dated and retract time already booked in that window.
+- **Sites with internationalized or intranet hostnames lost their time on reload**: the storage sanitizer only accepted letter-only TLDs (`xn--p1ai` for `.рф` failed), leaving day totals larger than the sum of their sites. Recording and loading now share one hostname rule.
+- **Merge-import inconsistency**: merged days could have a total smaller than the sum of their sites.
+- **Import reported success before (and regardless of whether) the data was saved**; export failures were unhandled; oversized files were read fully before being rejected.
+- **"Yesterday" was wrong after a 23-hour DST day** (it used `now − 24h`); the demo fixture skipped a day across DST.
+- A genuine 25-hour DST day was truncated to 24 h on load.
+- **WCAG AA contrast**: danger-colored text (e.g. "Reset all usage data") was 3.4:1 in dark and 4.4:1 in light; the danger tokens are retuned within the same hue family to ≥ 4.6:1. The axe audit sampled mid-animation colors and could fail or pass by machine speed; it now emulates reduced motion.
+- A property test asserted that a day holds ≤ 24 h, which fails intermittently on DST-observing machines (CI runs in UTC).
+
+### Security
+- Worker messages are shape-validated, accepted only from this extension, and achievement ids must exist in the catalogue; imported files can no longer use `__proto__`-style keys for achievements or challenges.
+
+### Changed
+- Worker boot re-creates the heartbeat alarm if Chrome cleared it; settings changes are applied from the storage-change payload instead of re-parsing the whole store on every heartbeat write.
+- Prettier is enforced in CI; the repository is LF-only via `.gitattributes`.
+
+### Known limitations
+- Dev-only advisories remain in the Vite 5 / Vitest 2 toolchain (`npm audit`: 11, none in runtime dependencies; nothing from them ships in the extension). Fixing them requires the Vite 6+/Vitest 4+ major migration, tracked separately.
+
+Suite is now **316 tests** across 20 files, plus smoke, a11y and e2e in real Chromium.
+
 ## [1.7.0] — 2026-12-05
 
 ### Added

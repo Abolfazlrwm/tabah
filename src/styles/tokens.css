@@ -9,29 +9,33 @@
 
 :root {
   /* semantic surfaces — warm charcoal, brown undertone (no blue-cast slate) */
-  --c-bg: 20 18 15;          /* #141210 espresso black */
-  --c-bg-deep: 13 12 10;     /* #0d0c0a */
-  --c-surface: 30 27 23;     /* #1e1b17 roasted surface */
-  --c-surface-2: 41 37 31;   /* #292520 raised tile */
-  --c-line: 122 110 96;      /* warm stone (borders at low alpha) */
-  --c-text: 237 231 221;     /* #ede7dd warm parchment */
-  --c-muted: 158 148 134;    /* #9e9486 warm gray */
+  --c-bg: 20 18 15; /* #141210 espresso black */
+  --c-bg-deep: 13 12 10; /* #0d0c0a */
+  --c-surface: 30 27 23; /* #1e1b17 roasted surface */
+  --c-surface-2: 41 37 31; /* #292520 raised tile */
+  --c-line: 122 110 96; /* warm stone (borders at low alpha) */
+  --c-text: 237 231 221; /* #ede7dd warm parchment */
+  --c-muted: 158 148 134; /* #9e9486 warm gray */
 
   /* accents */
-  --c-primary: 217 140 66;       /* #d98c42 lamp-lit amber */
+  --c-primary: 217 140 66; /* #d98c42 lamp-lit amber */
   --c-primary-soft: 234 182 119; /* #eab677 pale amber */
-  --c-accent: 223 122 86;        /* #df7a56 terracotta coral */
-  --c-success: 143 181 115;      /* #8fb573 sage */
-  --c-warning: 223 182 79;       /* #dfb64f honey */
-  --c-danger: 201 86 74;         /* #c9564a brick */
+  --c-accent: 223 122 86; /* #df7a56 terracotta coral */
+  --c-success: 143 181 115; /* #8fb573 sage */
+  --c-warning: 223 182 79; /* #dfb64f honey */
+  --c-danger: 233 138 124; /* #e98a7c terracotta — ≥4.6:1 as text on every dark surface and on its own 10–15% tint (WCAG AA) */
 
   /* readable text color on top of solid primary/accent fills */
   --c-on-primary: 32 22 12;
   --c-on-accent: 32 22 12;
 
   /* elevation — warm-tinted shadows + a 1px top light-catch (depth without gloss) */
-  --shadow-card: 0 1px 2px rgba(12, 8, 4, 0.4), 0 4px 16px rgba(12, 8, 4, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --shadow-elevated: 0 2px 4px rgba(12, 8, 4, 0.45), 0 12px 32px rgba(12, 8, 4, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card:
+    0 1px 2px rgba(12, 8, 4, 0.4), 0 4px 16px rgba(12, 8, 4, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-elevated:
+    0 2px 4px rgba(12, 8, 4, 0.45), 0 12px 32px rgba(12, 8, 4, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
   /* motion */
   --dur-fast: 120ms;
@@ -48,27 +52,31 @@
 
 .theme-light {
   /* cream paper, warm ink */
-  --c-bg: 247 243 235;       /* #f7f3eb cream */
+  --c-bg: 247 243 235; /* #f7f3eb cream */
   --c-bg-deep: 239 234 224;
-  --c-surface: 255 252 246;  /* warm white */
+  --c-surface: 255 252 246; /* warm white */
   --c-surface-2: 248 244 236;
   --c-line: 178 166 148;
-  --c-text: 43 38 30;        /* #2b261e ink */
-  --c-muted: 102 94 79;      /* #665e4f warm gray — ≥4.7:1 on every light surface (WCAG AA) */
+  --c-text: 43 38 30; /* #2b261e ink */
+  --c-muted: 102 94 79; /* #665e4f warm gray — ≥4.7:1 on every light surface (WCAG AA) */
 
-  --c-primary: 156 81 21;        /* #9c5115 deep clay */
-  --c-primary-soft: 138 67 18;   /* #8a4312 — ≥4.9:1 on cream and on primary washes (WCAG AA) */
-  --c-accent: 176 74 46;         /* #b04a2e */
-  --c-success: 92 122 62;        /* #5c7a3e olive ink */
-  --c-warning: 158 116 20;       /* #9e7414 */
-  --c-danger: 176 68 56;         /* #b04438 */
+  --c-primary: 156 81 21; /* #9c5115 deep clay */
+  --c-primary-soft: 138 67 18; /* #8a4312 — ≥4.9:1 on cream and on primary washes (WCAG AA) */
+  --c-accent: 176 74 46; /* #b04a2e */
+  --c-success: 92 122 62; /* #5c7a3e olive ink */
+  --c-warning: 158 116 20; /* #9e7414 */
+  --c-danger: 163 63 52; /* #a33f34 brick — ≥4.6:1 as text on every light surface and on its own 10–15% tint (WCAG AA) */
 
   /* solid fills are dark clay in light mode → warm white text on top */
   --c-on-primary: 255 252 246;
   --c-on-accent: 255 252 246;
 
-  --shadow-card: 0 1px 2px rgba(64, 48, 28, 0.08), 0 4px 16px rgba(64, 48, 28, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --shadow-elevated: 0 2px 4px rgba(64, 48, 28, 0.1), 0 12px 32px rgba(64, 48, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-card:
+    0 1px 2px rgba(64, 48, 28, 0.08), 0 4px 16px rgba(64, 48, 28, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-elevated:
+    0 2px 4px rgba(64, 48, 28, 0.1), 0 12px 32px rgba(64, 48, 28, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
   color-scheme: light;
 }

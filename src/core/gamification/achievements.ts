@@ -30,7 +30,10 @@ function topShare(day: DayStats): number {
 }
 
 /** True when ANY tracked day matches the predicate (history includes today). */
-function anyDay(ctx: AchievementContext, predicate: (day: DayStats, date: string) => boolean): boolean {
+function anyDay(
+  ctx: AchievementContext,
+  predicate: (day: DayStats, date: string) => boolean,
+): boolean {
   for (const { date } of ctx.history) {
     const day = ctx.today?.date === date ? ctx.today : null;
     const stats: DayStats | undefined = day ?? undefined;
@@ -111,7 +114,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       if (!today) return false;
       // Requires real browsing on at least one site — an empty day is not
       // "focus", it's just absence.
-      return today.totalMs > 0 && today.totalMs <= 2 * MS.hour && distinctDomains(today) >= 1 && distinctDomains(today) <= 5;
+      return (
+        today.totalMs > 0 &&
+        today.totalMs <= 2 * MS.hour &&
+        distinctDomains(today) >= 1 &&
+        distinctDomains(today) <= 5
+      );
     },
   },
   {
@@ -141,7 +149,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
       const today = ctx.today;
       if (!today) return false;
       // firstVisit === 0 means "unknown" — never treat it as a real timestamp.
-      return Object.values(today.byDomain).some((d) => d.firstVisit > 0 && hourOfDay(d.firstVisit) < 6);
+      return Object.values(today.byDomain).some(
+        (d) => d.firstVisit > 0 && hourOfDay(d.firstVisit) < 6,
+      );
     },
   },
   {

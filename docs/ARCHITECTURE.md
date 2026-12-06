@@ -12,7 +12,8 @@ Everything in this document describes the code as it ships — it is written fro
 2. **The core is framework-free and chrome-free.** `src/core/` (types, storage, time, urls, aggregations, transfer, gamification, roast, mascot) imports neither React nor `chrome.*`. `src/background/tracker.ts` — the heart of the product — contains **zero** `chrome.*` calls, which is what makes the state machine 100% unit-testable.
 3. **Persistence after every transition.** MV3 service workers are suspended at any moment, so the tracking state is written to `chrome.storage.local` after *every* segment transition. A freshly restarted worker recovers exactly where it left off; nothing depends on being resident.
 4. **Gamification is injected, not imported.** The `Tracker` exposes `setPostFlushHook()`; the service worker wires it to `runGamification()`. The engine itself stays UI- and storage-agnostic.
-5. **The schema is versioned.** Everything persisted flows through `TabahData` (`SCHEMA_VERSION = 1`); the storage layer validates and migrates on load.
+5. **The schema is versioned.** Everything persisted flows through `TabahData` (`SCHEMA_VERSION = 2`); the storage layer validates and migrates on load.
+6. **Writes are transactions; transitions are serialized.** Every read-modify-write holds the `tabah:data` lock (a Web Lock shared by the worker and every extension page), and every tracker transition runs through one queue and commits in a single storage write. See [Concurrency](#concurrency).
 
 ---
 
@@ -33,7 +34,7 @@ flowchart LR
     I --> RC
     RC --> TR
 
-    A --> TR["Tracker.flush('alarm')"]
+    A --> TR["Tracker.heartbeat(idleState)"]
     M --> TR["Tracker.flush('event')"]
     TR --> ST[("chrome.storage.local<br/>tabah:data · tracking state")]
 
@@ -66,12 +67,14 @@ A segment is the pair `(activeDomain, segmentStart)`. Three guards keep the numb
 | **Idempotent flush** | `flush()` always advances `segmentStart`, whether or not it credited anything — the same wall-clock window can never be booked twice, and paused periods can never leak in later. | — |
 | **Evidence window** | Credit is capped at `lastEventAt + grace` — the last moment the worker had *proof* of activity. System sleep, closed laptops and dead browsers never leak into stats. | `EVENT_GRACE_MS = 90_000` |
 | **Segment cap** | A single segment credits at most this much, bounding any missed-heartbeat pathology. | `SEGMENT_CAP_MS = 120_000` |
+| **Idle back-dating** | `chrome.idle` reports `idle` one detection interval after the last input. An idle transition credits nothing past `now − 60s` and retracts time already booked inside that window (a short, persisted `recentCredits` log). `locked` is not back-dated. | `IDLE_DETECTION_MS = 60_000` |
+| **Idle is sticky** | `chrome.idle` fires only on transitions, so every resync and heartbeat passes the current `chrome.idle.queryState()`; while the system is not `active`, tab events (autoplay, auto-refresh) cannot resume accrual. | — |
 
 Credit is computed as `min(now, lastEventAt + 90s) − segmentStart`, clamped to the cap, and only booked when tracking is enabled and the domain is not excluded. Time is then **split at local midnights** (`splitAcrossDays`), so an overnight session books each portion to its own day — the day key is a locale-independent `YYYY-MM-DD` local date.
 
 ---
 
-## Storage schema (v1)
+## Storage schema (v2)
 
 Two keys in `chrome.storage.local`:
 
@@ -86,7 +89,9 @@ Two keys in `chrome.storage.local`:
 | `settings` | `Settings` | trackingEnabled, excludedSites, roastIntensity (`gentle`/`savage`/`nuclear`), achievementNotifications, theme |
 | `meta` | `Meta` | installedAt, lastWriteAt, importedAt |
 
-- **tracking state** — the small recovery document (`TrackingState`: `activeDomain`, `segmentStart`, `lastFlushAt`, `lastEventAt`, `paused`), kept separate so the service worker can restore it without parsing the whole dataset.
+- **tracking state** — the small recovery document (`TrackingState`: `activeDomain`, `segmentStart`, `lastFlushAt`, `lastEventAt`, `paused`, optional `recentCredits`), kept separate so the service worker can restore it without parsing the whole dataset. It is written in the **same** `storage.set` call as the data it describes, so credited time and the advanced segment can never be split by a worker termination.
+
+Domain keys must satisfy `isValidHostname()` (core/urls) — the same rule `extractDomain()` records with, so punycode/IDN and intranet hosts survive a reload. A day is capped at 25h (the DST fall-back day).
 
 Aggregates (`PeriodAggregate`, `DomainUsage`, …) are **computed, never persisted** — `src/core/aggregations.ts` derives daily/weekly/monthly roll-ups from `days` on demand.
 
@@ -101,12 +106,25 @@ Aggregates (`PeriodAggregate`, `DomainUsage`, …) are **computed, never persist
 | `windows.onFocusChanged` (`WINDOW_ID_NONE`) | `tracker.handleFocusLost()` |
 | `windows.onFocusChanged` (a window) | `scheduleResync()` |
 | `idle.onStateChanged` | `active` → resync; `idle`/`locked` → `handleIdleChanged` (both refresh settings) |
-| `alarms` heartbeat, every 30 s | `flush('alarm')` + achievement notifications |
+| `alarms` heartbeat, every 30 s | `heartbeat(chrome.idle.queryState())` + achievement notifications |
+| worker boot (any wake-up) | verify/re-create the heartbeat alarm, warm the settings cache |
+| `storage.onChanged` (`tabah:data`) | apply settings from the change payload (no re-parse) |
 | `runtime.onInstalled` | persist defaults, create heartbeat alarm, `idle.setDetectionInterval(60)`, open dashboard on install |
 | `runtime.onStartup` | recover via `handleBrowserStartup()`, re-create alarm |
-| `runtime.onMessage` (`PopupQuery`) | `flush` / `achievementSeen` / readiness acks |
+| `runtime.onMessage` (`PopupQuery`) | own-extension senders only, shape-validated by `parseWorkerMessage`: `flush` / `achievementSeen` (catalogue ids only) / readiness acks |
 
-`scheduleResync()` is single-flight: a burst of tab events produces one `chrome.tabs.query` + one state transition, not a thundering herd. The resync resolves the **focused window's active tab**, hands the domain to the tracker and refreshes the activity evidence when the domain is unchanged.
+`scheduleResync()` is single-flight: a burst of tab events produces one `chrome.tabs.query` + one state transition, not a thundering herd. The resync resolves the **focused window's active tab** and the current idle state and calls `tracker.syncActive(domain, idleState)`, which atomically switches segments, refreshes the evidence for an unchanged domain, or stays paused while the system is idle.
+
+---
+
+## Concurrency
+
+Chrome runs event handlers concurrently: the heartbeat alarm, tab/window/idle events and popup messages interleave inside the worker, while the dashboard writes settings, imports and resets from another context.
+
+- **Storage:** `TabahStore.mutate(fn)` loads, applies `fn` and saves while holding the `tabah:data` lock — `navigator.locks` in the browser (shared across the worker and pages of the extension origin), an in-process FIFO queue elsewhere. `save()` and `resetUsage()` take the same lock. Callbacks must not re-enter the store (the lock is not re-entrant).
+- **Tracker:** every public transition (`setActive`, `syncActive`, `heartbeat`, `flush`, focus/idle/startup handlers) runs through one promise queue. A transition computes its credit from the current segment, then commits credited time, visit counting, gamification and the next tracking state in **one** write; the in-memory state advances only after that write succeeds.
+
+Both guarantees are pinned by `tests/concurrency.test.ts` (overlapping mutations, alarm-vs-tab races, one write per heartbeat).
 
 ---
 
@@ -144,24 +162,32 @@ node scripts/verify-build.mjs   # manifest ↔ assets ↔ self-contained SW vali
 node scripts/pack-zip.mjs       # dist/ → release/tabah-v<version>.zip
 ```
 
-CI (`ci.yml`) runs typecheck → lint → `test:coverage` (scoped to `src/`) → build → verify on every push and PR. Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
+CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scoped to `src/`, per-file floors enforced) → build → verify → runtime dependency audit → bundle budget, then a real-browser job: smoke → axe audit (popup, dashboard and Settings, both themes) → end-to-end tracking (`scripts/e2e.mjs`). Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
 
 ---
 
 ## Testing map
 
-The suite is 137 tests across 9 files (`tests/`), mirroring the core's module boundaries:
+The suite is 316 tests across 20 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
 | `tracker.test.ts` | Segment transitions, recovery, caps, evidence window, idempotence |
-| `time.test.ts` | Local-day math, midnight splitting, formatting |
-| `urls.test.ts` | Hostname extraction, exclusion lists (the privacy choke point) |
-| `storage.test.ts` | Load/validate/migrate, mutation helpers |
+| `concurrency.test.ts` | Transactional `mutate`, serialized transitions, one write per heartbeat |
+| `idle-latency.test.ts` | Idle back-dating, retraction, idle-is-sticky, `syncActive`, `heartbeat` |
+| `clock-stress.test.ts` | DST (America/New_York) and clock-jump abuse, DST-safe UI "yesterday" |
+| `time.test.ts` · `properties.test.ts` | Local-day math, midnight splitting; fast-check invariants |
+| `urls.test.ts` · `hostnames.test.ts` | Hostname extraction, exclusions, recording ↔ storage hostname agreement |
+| `storage.test.ts` · `migrations.test.ts` | Load/validate/migrate, schema upgrades, fault isolation |
 | `aggregations.test.ts` | Daily/weekly/monthly roll-ups |
 | `gamification.test.ts` | XP, challenges, streaks, achievements |
-| `roast.test.ts` | Roast generation from real stats, intensity levels |
-| `transfer.test.ts` | Export bundles, strictly-validated import (replace/merge) |
+| `roast.test.ts` · `roast-templates.test.ts` | Roast generation; every template rendered at every intensity |
+| `transfer.test.ts` · `merge-import.test.ts` | Export bundles, validated import, merge consistency |
+| `privacy-and-store.test.ts` | Exclusion normalization, site purge, async store actions and failure paths |
+| `messages.test.ts` | Worker message validation |
+| `perf.test.ts` | Latency budgets on 400 days × 100 domains |
 | `ui.test.tsx` | Dashboard/popup rendering (jsdom + testing-library) |
 
-The engine's 100% line coverage claim covers `src/core` tracking logic; `npm run test:coverage` reports the per-module table reproduced in the README.
+Real browser (`npm run build` first): `npm run smoke` (the artifact loads), `npm run a11y` (axe, WCAG 2.x A/AA), `npm run e2e` (browsing becomes stored stats; exclude & erase works). Set `PW_CHANNEL=msedge` to use an installed browser instead of Playwright's Chromium.
+
+Coverage floors are enforced per file in `vite.config.ts`; `tracker.ts`, `messages.ts` and `privacy.ts` are pinned at 100%.

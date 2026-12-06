@@ -11,7 +11,10 @@ import type { ExportBundle, ImportMode, ImportPreview, TabahData } from './types
 import { migrateData, sanitizeDay, validateData } from './storage';
 import { dayStart } from './time';
 
-const MAX_IMPORT_BYTES = 5 * 1024 * 1024; // 5 MB — far beyond any real export
+/** 5 MB — far beyond any real export. Exported so the UI can reject before reading. */
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+/** Longest possible local day (25h DST fall-back) — same ceiling as storage. */
+const MAX_DAY_MS = 25 * 3_600_000;
 
 export function buildExportBundle(data: TabahData): ExportBundle {
   return {
@@ -36,7 +39,14 @@ export function exportFilename(now: number = Date.now()): string {
 
 /** Parse + validate raw JSON into a preview. Never mutates live data. */
 export function buildImportPreview(raw: string): ImportPreview {
-  const empty: ImportPreview = { valid: false, dayCount: 0, daySpan: null, totalMs: 0, exportDate: null, importedVersion: null };
+  const empty: ImportPreview = {
+    valid: false,
+    dayCount: 0,
+    daySpan: null,
+    totalMs: 0,
+    exportDate: null,
+    importedVersion: null,
+  };
   if (raw.length > MAX_IMPORT_BYTES) {
     return { ...empty, error: 'File is too large to be a TABAH! export.' };
   }
@@ -155,8 +165,6 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
       data.days[key] = day;
       continue;
     }
-    existing.totalMs = Math.max(existing.totalMs, day.totalMs);
-    existing.visitCount = Math.max(existing.visitCount, day.visitCount);
     for (const [domain, site] of Object.entries(day.byDomain)) {
       const cur = existing.byDomain[domain];
       if (!cur) {
@@ -165,15 +173,27 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
       }
       cur.ms = Math.max(cur.ms, site.ms);
       cur.visits = Math.max(cur.visits, site.visits);
-      cur.firstVisit = cur.firstVisit > 0 ? Math.min(cur.firstVisit, site.firstVisit) : site.firstVisit;
+      cur.firstVisit =
+        cur.firstVisit > 0 ? Math.min(cur.firstVisit, site.firstVisit) : site.firstVisit;
       cur.lastVisit = Math.max(cur.lastVisit, site.lastVisit);
     }
+    // Per-site values merge by max, so the day total must be at least the sum
+    // of its merged sites — max(local total, imported total) alone could be
+    // SMALLER than that when each side has sites the other lacks.
+    const sites = Object.values(existing.byDomain);
+    const siteMs = sites.reduce((sum, site) => sum + site.ms, 0);
+    const siteVisits = sites.reduce((sum, site) => sum + site.visits, 0);
+    existing.totalMs = Math.min(MAX_DAY_MS, Math.max(existing.totalMs, day.totalMs, siteMs));
+    existing.visitCount = Math.max(existing.visitCount, day.visitCount, siteVisits);
   }
 
   // Profile merge: keep the most "lived-in" values.
   data.profile.xp = Math.max(data.profile.xp, imported.profile.xp);
   data.profile.streak.best = Math.max(data.profile.streak.best, imported.profile.streak.best);
-  data.profile.streak.current = Math.max(data.profile.streak.current, imported.profile.streak.current);
+  data.profile.streak.current = Math.max(
+    data.profile.streak.current,
+    imported.profile.streak.current,
+  );
   if (
     imported.profile.streak.lastActiveDay &&
     (!data.profile.streak.lastActiveDay ||

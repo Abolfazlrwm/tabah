@@ -120,6 +120,13 @@ export interface TrackingState {
   lastEventAt: number;
   /** Whether accrual is currently paused (idle / unfocused window). */
   paused: boolean;
+  /**
+   * Time credited within the last idle-detection window, newest last. When
+   * the OS reports `idle`, the user actually stopped interacting one full
+   * threshold EARLIER — these entries let the tracker take that time back.
+   * Short-lived (pruned on every flush); absent in older persisted states.
+   */
+  recentCredits?: { domain: string; start: number; end: number }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -167,14 +174,7 @@ export interface Roast {
 // ---------------------------------------------------------------------------
 
 export type MascotMood =
-  | 'idle'
-  | 'happy'
-  | 'neutral'
-  | 'judging'
-  | 'shocked'
-  | 'sleepy'
-  | 'celebrate'
-  | 'sad';
+  'idle' | 'happy' | 'neutral' | 'judging' | 'shocked' | 'sleepy' | 'celebrate' | 'sad';
 
 export interface MascotState {
   mood: MascotMood;

@@ -7,12 +7,23 @@
  *   - Excluded domains (including `*.sub` wildcards) never produce stats.
  */
 
-const SPECIAL_SCHEMES = new Set(['chrome', 'chrome-extension', 'about', 'edge', 'brave', 'opera', 'devtools', 'view-source', 'file']);
+const SPECIAL_SCHEMES = new Set([
+  'chrome',
+  'chrome-extension',
+  'about',
+  'edge',
+  'brave',
+  'opera',
+  'devtools',
+  'view-source',
+  'file',
+]);
 
 /** Non-trackable destinations: new tab, chrome internals, extension pages, files. */
 export function isTrackableUrl(rawUrl: string | undefined | null): boolean {
   if (!rawUrl) return false;
-  if (rawUrl.startsWith('chrome://newtab') || rawUrl.startsWith('chrome://new-tab-page')) return false;
+  if (rawUrl.startsWith('chrome://newtab') || rawUrl.startsWith('chrome://new-tab-page'))
+    return false;
   const scheme = rawUrl.split(':')[0]?.toLowerCase() ?? '';
   if (SPECIAL_SCHEMES.has(scheme)) return false;
   return scheme === 'http' || scheme === 'https';
@@ -27,12 +38,28 @@ export function extractDomain(rawUrl: string | undefined | null): string | null 
   if (!rawUrl || !isTrackableUrl(rawUrl)) return null;
   try {
     const url = new URL(rawUrl);
-    const host = url.hostname.toLowerCase();
-    if (!host || host === 'localhost' || isIpHost(host)) return null;
+    // `example.com.` (fully-qualified) is the same site as `example.com`.
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (!host || host === 'localhost' || isIpHost(host) || !isValidHostname(host)) return null;
     return stripWww(host);
   } catch {
     return null;
   }
+}
+
+/** One DNS label: 1–63 chars, alphanumeric edges (underscore tolerated, as browsers do). */
+const HOST_LABEL = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
+
+/**
+ * The single definition of a storable hostname, shared by the tracker's
+ * extraction path and the storage sanitizer — they must never disagree, or
+ * recorded time is silently dropped on the next load. Accepts punycode
+ * (`xn--…`, i.e. every internationalized domain/TLD) and single-label
+ * intranet hosts; expects lower-case input.
+ */
+export function isValidHostname(host: string): boolean {
+  if (host.length === 0 || host.length > 253) return false;
+  return host.split('.').every((label) => HOST_LABEL.test(label));
 }
 
 function isIpHost(host: string): boolean {
@@ -47,27 +74,27 @@ function stripWww(host: string): string {
 export function domainDisplayName(domain: string): string {
   const base = domain.split('.').slice(0, -1).join(' ') || domain;
   const known: Record<string, string> = {
-    'youtube': 'YouTube',
-    'github': 'GitHub',
+    youtube: 'YouTube',
+    github: 'GitHub',
     'stack overflow': 'Stack Overflow',
-    'linkedin': 'LinkedIn',
-    'instagram': 'Instagram',
-    'facebook': 'Facebook',
-    'twitter': 'X / Twitter',
-    'x': 'X / Twitter',
-    'reddit': 'Reddit',
-    'tiktok': 'TikTok',
-    'netflix': 'Netflix',
-    'twitch': 'Twitch',
-    'gmail': 'Gmail',
-    'whatsapp': 'WhatsApp',
-    'discord': 'Discord',
-    'spotify': 'Spotify',
-    'chatgpt': 'ChatGPT',
-    'openai': 'OpenAI',
-    'amazon': 'Amazon',
-    'notion': 'Notion',
-    'figma': 'Figma',
+    linkedin: 'LinkedIn',
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+    twitter: 'X / Twitter',
+    x: 'X / Twitter',
+    reddit: 'Reddit',
+    tiktok: 'TikTok',
+    netflix: 'Netflix',
+    twitch: 'Twitch',
+    gmail: 'Gmail',
+    whatsapp: 'WhatsApp',
+    discord: 'Discord',
+    spotify: 'Spotify',
+    chatgpt: 'ChatGPT',
+    openai: 'OpenAI',
+    amazon: 'Amazon',
+    notion: 'Notion',
+    figma: 'Figma',
     'amazon web services': 'AWS',
   };
   if (known[base]) return known[base];
@@ -106,8 +133,16 @@ export function isExcluded(domain: string | null, excludedSites: string[]): bool
 /** Colour used for letter avatars / charts when a favicon is unavailable. */
 export function domainColor(domain: string): string {
   const palette = [
-    '#c46d22', '#8fb573', '#4e988c', '#df7a56', '#dfb64f',
-    '#9c6b8e', '#6b8f71', '#c9a26b', '#a84e32', '#6a8ea8',
+    '#c46d22',
+    '#8fb573',
+    '#4e988c',
+    '#df7a56',
+    '#dfb64f',
+    '#9c6b8e',
+    '#6b8f71',
+    '#c9a26b',
+    '#a84e32',
+    '#6a8ea8',
   ];
   let h = 0;
   for (let i = 0; i < domain.length; i++) h = (h * 31 + domain.charCodeAt(i)) >>> 0;
@@ -123,4 +158,28 @@ export function domainColor(domain: string): string {
 export function faviconUrl(domain: string, size = 32): string | null {
   if (typeof chrome === 'undefined' || !chrome.runtime?.getURL) return null;
   return `${chrome.runtime.getURL('/_favicon/')}?pageUrl=${encodeURIComponent(`https://${domain}`)}&size=${size}`;
+}
+
+/**
+ * Normalize what a user typed or pasted into the exclusion box.
+ * Accepts `example.com`, `*.example.com`, full URLs (`https://www.x.com/a?b`),
+ * hosts with ports or paths, and internationalized names (`пример.рф` →
+ * punycode, the form the tracker records). Returns the canonical pattern, or
+ * null when it cannot name a host.
+ */
+export function normalizeExclusionPattern(input: string): string | null {
+  let value = input.trim().toLowerCase();
+  if (!value) return null;
+  const wildcard = value.startsWith('*.');
+  if (wildcard) value = value.slice(2);
+  if (value.includes('*')) return null;
+  let host: string;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(value) ? value : `http://${value}`).hostname;
+  } catch {
+    return null;
+  }
+  host = stripWww(host.replace(/\.$/, ''));
+  if (!host || isIpHost(host) || !isValidHostname(host)) return null;
+  return wildcard ? `*.${host}` : host;
 }

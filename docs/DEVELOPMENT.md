@@ -36,9 +36,10 @@ Then load it:
 | `npm run lint` | ESLint (flat config) |
 | `npm run format` | Prettier over `src/**` and top-level JSON/MD |
 | `npm run format:check` | Prettier check only |
-| `npm test` | Full vitest suite once (137 tests) |
+| `npm test` | Full vitest suite once (316 tests) |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run test:coverage` | Coverage run (v8 provider, scoped to `src/`) |
+| `npm run smoke` / `a11y` / `e2e` | Real-browser checks on the built `dist/` (run `npm run build` first). `PW_CHANNEL=msedge` uses an installed Chromium-based browser where Playwright's download is unavailable |
 | `npm run verify` | Validate `dist/`: manifest ↔ assets ↔ self-contained service worker |
 | `npm run zip` | Package `dist/` into `release/tabah-v<version>.zip` |
 
@@ -56,7 +57,7 @@ This is how the live demo (GitHub Pages) and the screenshots are produced. The e
 
 ## Testing
 
-- Suite: vitest + jsdom + Testing Library; 137 tests in 9 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
+- Suite: vitest + jsdom + Testing Library; 316 tests in 20 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
 - The tracking engine and all of `src/core` are deliberately free of `chrome.*` calls — test them as pure modules (see `tests/tracker.test.ts` for the pattern: inject `now`, drive transitions, assert on the store).
 - UI tests render real components against the demo fixture.
 - Coverage report is scoped to `src/` (the vendored/public asset globs are excluded in `vitest` config).
@@ -90,7 +91,7 @@ The release pipeline is automated; you only touch the repo:
 
 ## CI
 
-On every push and PR, `ci.yml` runs: typecheck (strict) → lint → `test:coverage` → build → verify. A red main is a bug; keep it green. Dependabot updates npm dependencies weekly (grouped minor/patch) and GitHub Actions monthly.
+On every PR and push to `main`, `ci.yml` runs: typecheck (strict) → lint → format check → `test:coverage` (per-file floors) → build → verify → dependency audit → bundle budget, then smoke → a11y → e2e in real Chromium. A red main is a bug; keep it green. Dependabot updates npm dependencies weekly (grouped minor/patch) and GitHub Actions monthly.
 
 ## Where to look first
 

@@ -58,6 +58,9 @@ try {
       `--disable-extensions-except=${DIST}`,
       `--load-extension=${DIST}`,
       `--host-resolver-rules=MAP ${HOST} 127.0.0.1`,
+      // Test traffic is local by definition: a system proxy/VPN would receive the
+      // request by hostname, bypass the DNS mapping above and answer with an error.
+      '--no-proxy-server',
     ],
   });
 

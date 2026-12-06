@@ -96,7 +96,9 @@ async function ensureHeartbeat(): Promise<void> {
  */
 async function resolveActiveTab(): Promise<{ domain: string | null; mediaPlaying: boolean }> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab || !tab.url) return { domain: null, mediaPlaying: false };
+  // Incognito is never tracked (the manifest also disallows it; this guards
+  // against a future manifest change).
+  if (!tab || !tab.url || tab.incognito) return { domain: null, mediaPlaying: false };
   const domain = extractDomain(tab.url);
   // `audible` is true while the tab produces sound (video, music, calls).
   return { domain, mediaPlaying: Boolean(domain && tab.audible && settings.countMedia) };

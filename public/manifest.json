@@ -27,5 +27,6 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "incognito": "not_allowed",
   "permissions": ["storage", "tabs", "alarms", "idle", "favicon", "notifications"]
 }

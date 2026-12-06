@@ -238,14 +238,15 @@ describe('store: setSiteLimit (demo mode)', () => {
     useAppStore.setState(useAppStore.getInitialState());
     await useAppStore.getState().init();
     const store = useAppStore.getState();
-    expect(await store.setSiteLimit('https://www.youtube.com/watch?v=x', 60)).toBe(true);
-    expect(useAppStore.getState().settings.siteLimits).toEqual({ 'youtube.com': 60 });
-    await store.setSiteLimit('youtube.com', 2);
-    expect(useAppStore.getState().settings.siteLimits).toEqual({
-      'youtube.com': MIN_LIMIT_MINUTES,
-    });
-    await store.setSiteLimit('youtube.com', null);
-    expect(useAppStore.getState().settings.siteLimits).toEqual({});
+    // The preview fixture ships with its own sample limits; only twitch.tv is touched here.
+    const limits = () => useAppStore.getState().settings.siteLimits;
+    const others = { ...limits() };
+    expect(await store.setSiteLimit('https://www.twitch.tv/somechannel', 60)).toBe(true);
+    expect(limits()).toEqual({ ...others, 'twitch.tv': 60 });
+    await store.setSiteLimit('twitch.tv', 2);
+    expect(limits()['twitch.tv']).toBe(MIN_LIMIT_MINUTES);
+    await store.setSiteLimit('twitch.tv', null);
+    expect(limits()).toEqual(others);
     expect(await store.setSiteLimit('not a site', 30)).toBe(false);
   });
 });

@@ -88,8 +88,36 @@ describe('domainDisplayName', () => {
     expect(domainDisplayName('x.com')).toBe('X / Twitter');
   });
 
-  it('capitalizes unknown multi-part hosts', () => {
+  it('capitalizes unknown hosts, brand first', () => {
     expect(domainDisplayName('myshop.io')).toBe('Myshop');
-    expect(domainDisplayName('news.ycombinator.com')).toBe('News Ycombinator');
+    expect(domainDisplayName('my-shop.io')).toBe('My Shop');
+    expect(domainDisplayName('docs.example.com')).toBe('Example Docs');
+    expect(domainDisplayName('m.example.com')).toBe('Example');
+  });
+
+  it('uses real product names for well-known hosts', () => {
+    expect(domainDisplayName('news.ycombinator.com')).toBe('Hacker News');
+    expect(domainDisplayName('mail.google.com')).toBe('Gmail');
+    expect(domainDisplayName('chat.openai.com')).toBe('ChatGPT');
+    expect(domainDisplayName('chatgpt.com')).toBe('ChatGPT');
+    expect(domainDisplayName('stackoverflow.com')).toBe('Stack Overflow');
+  });
+
+  it('understands two-label public suffixes', () => {
+    expect(domainDisplayName('bbc.co.uk')).toBe('BBC');
+    expect(domainDisplayName('news.bbc.co.uk')).toBe('BBC News');
+    expect(domainDisplayName('ut.ac.ir')).toBe('Ut');
+    expect(domainDisplayName('digikala.com')).toBe('Digikala');
+  });
+
+  it('shows internationalized domains in their own script', () => {
+    expect(domainDisplayName('xn--e1afmkfd.xn--p1ai')).toBe('Пример');
+    expect(domainDisplayName('xn--mgba3a4f16a.ir')).toBe('ایران');
+    // Malformed punycode never throws; it is shown as-is.
+    expect(() => domainDisplayName('xn--a!.com')).not.toThrow();
+  });
+
+  it('falls back to the host for single-label names', () => {
+    expect(domainDisplayName('intranet')).toBe('Intranet');
   });
 });

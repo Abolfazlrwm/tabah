@@ -17,7 +17,7 @@
  */
 
 import { createStore, type TabahStore } from '../core/storage';
-import { IDLE_DETECTION_MS, Tracker } from './tracker';
+import { IDLE_DETECTION_MS, Tracker, type IdleState } from './tracker';
 import { runGamification } from '../core/gamification/engine';
 import { achievementRoast } from '../core/roast/engine';
 import { extractDomain } from '../core/urls';
@@ -88,6 +88,11 @@ async function resolveActiveDomain(): Promise<string | null> {
   return extractDomain(tab.url);
 }
 
+/** System idle state right now (computed on demand from OS input time). */
+function currentIdleState(): Promise<IdleState> {
+  return chrome.idle.queryState(IDLE_DETECTION_SECONDS) as Promise<IdleState>;
+}
+
 /** Coalesced re-sync: resolve the true active tab and hand it to the tracker. */
 let resyncPending = false;
 function scheduleResync(): void {
@@ -101,10 +106,11 @@ function scheduleResync(): void {
 
 async function resync(): Promise<void> {
   try {
-    const domain = await resolveActiveDomain();
+    const [domain, idleState] = await Promise.all([resolveActiveDomain(), currentIdleState()]);
     // Switches segments on a domain change / resume; otherwise only refreshes
-    // the activity evidence. Atomic inside the tracker's transition queue.
-    await tracker.syncActive(domain);
+    // the activity evidence. Stays paused while the system is idle/locked.
+    // Atomic inside the tracker's transition queue.
+    await tracker.syncActive(domain, idleState);
     await notifyUnlocked();
   } catch (err) {
     console.error('[TABAH] resync failed', err);
@@ -217,7 +223,7 @@ if (isExtensionContext()) {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name !== HEARTBEAT_ALARM) return;
     void (async () => {
-      await tracker.flush('alarm');
+      await tracker.heartbeat(await currentIdleState());
       await notifyUnlocked();
     })().catch((err) => console.error('[TABAH] alarm failed', err));
   });

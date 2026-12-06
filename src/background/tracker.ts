@@ -88,7 +88,7 @@ export interface TrackerOptions {
 
 const EMPTY_FLUSH: FlushResult = { creditedMs: 0, touchedDays: [], unlocked: [], paused: true };
 
-type IdleState = 'active' | 'idle' | 'locked';
+export type IdleState = 'active' | 'idle' | 'locked';
 
 interface CommitPlan {
   reason: 'alarm' | 'event' | 'final';
@@ -170,12 +170,30 @@ export class Tracker {
    * activity evidence. Atomic — the check and the transition cannot be split
    * by a concurrent event.
    */
-  syncActive(rawDomain: string | null): Promise<FlushResult> {
+  syncActive(rawDomain: string | null, idleState: IdleState = 'active'): Promise<FlushResult> {
     return this.serial(async () => {
+      // chrome.idle only fires on TRANSITIONS: once the user is idle, a tab
+      // event (auto-refresh, autoplay, a script opening a tab) must not resume
+      // accrual while nobody is at the keyboard.
+      if (idleState !== 'active') return this.pauseFor(idleState);
       const state = await this.getTrackingState();
       const domain = this.filterDomain(rawDomain);
       if (!state || state.paused || state.activeDomain !== domain) return this.activate(rawDomain);
       return this.commit(state, { reason: 'event', gamify: true });
+    });
+  }
+
+  /**
+   * Heartbeat with the current system idle state. Active → credit the open
+   * segment (as flush('alarm')); idle/locked → pause, so a missed or
+   * out-of-order idle event can never leave the tracker accruing while away.
+   */
+  heartbeat(idleState: IdleState = 'active'): Promise<FlushResult> {
+    return this.serial(async () => {
+      const state = await this.getTrackingState();
+      if (!state) return EMPTY_FLUSH;
+      if (idleState !== 'active' && !state.paused) return this.pauseFor(idleState);
+      return this.commit(state, { reason: 'alarm', gamify: true });
     });
   }
 
@@ -193,11 +211,7 @@ export class Tracker {
   handleIdleChanged(idleState: IdleState, rawDomain: string | null): Promise<FlushResult> {
     return this.serial(() => {
       if (idleState === 'active') return this.activate(rawDomain);
-      // `idle` arrives one detection interval after the last input; `locked`
-      // fires at the moment of locking, so only `idle` is back-dated.
-      const idleSince =
-        idleState === 'idle' ? this.opts.now() - this.opts.idleThresholdMs : undefined;
-      return this.pause(idleSince);
+      return this.pauseFor(idleState);
     });
   }
 
@@ -281,6 +295,14 @@ export class Tracker {
       retractAfter: idleSince,
       next: () => this.parkedState(now),
     });
+  }
+
+  /** `idle` arrives one detection interval after the last input; `locked`
+   *  fires at the moment of locking, so only `idle` is back-dated. */
+  private pauseFor(idleState: Exclude<IdleState, 'active'>): Promise<FlushResult> {
+    const idleSince =
+      idleState === 'idle' ? this.opts.now() - this.opts.idleThresholdMs : undefined;
+    return this.pause(idleSince);
   }
 
   private parkedState(now: number): TrackingState {

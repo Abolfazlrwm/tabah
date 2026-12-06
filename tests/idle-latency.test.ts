@@ -219,3 +219,61 @@ describe('edge transitions', () => {
     expect(day?.totalMs ?? 0).toBe(0);
   });
 });
+
+describe('idle is sticky until the system reports activity', () => {
+  it('a tab event while idle does NOT resume accrual (autoplay / auto-refresh overnight)', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.setActive('video.example.com');
+    await heartbeats(tracker, clock, 4); // 2 active minutes; user leaves at 1:00
+    await tracker.handleIdleChanged('idle', null);
+    // Autoplay navigates to the next video every few minutes, all night.
+    for (let i = 0; i < 100; i++) {
+      clock.advance(5 * MS.minute);
+      await tracker.syncActive('video.example.com', 'idle');
+      await tracker.heartbeat('idle');
+    }
+    expect((await today(store, clock))?.totalMs ?? 0).toBe(MS.minute);
+    expect((await store.loadTrackingState())?.paused).toBe(true);
+  });
+
+  it('resumes as soon as the system is active again', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.setActive('a.example.com');
+    await tracker.handleIdleChanged('idle', null);
+    clock.advance(10 * MS.minute);
+    await tracker.syncActive('a.example.com', 'active');
+    await heartbeats(tracker, clock, 2);
+    expect((await today(store, clock))?.byDomain['a.example.com']?.ms).toBe(MS.minute);
+  });
+
+  it('a heartbeat that finds the system idle pauses a still-running segment (missed event)', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.setActive('a.example.com');
+    await heartbeats(tracker, clock, 4); // 2:00 booked
+    clock.advance(HEARTBEAT);
+    const res = await tracker.heartbeat('idle'); // user left at 1:30
+    expect(res.paused).toBe(false); // reports the segment it just closed
+    expect((await store.loadTrackingState())?.paused).toBe(true);
+    expect((await today(store, clock))?.totalMs).toBe(90 * MS.second);
+    clock.advance(10 * MS.minute);
+    expect((await tracker.heartbeat('idle')).creditedMs).toBe(0);
+  });
+
+  it('a locked heartbeat pauses without back-dating', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.setActive('a.example.com');
+    await heartbeats(tracker, clock, 2);
+    clock.advance(HEARTBEAT);
+    await tracker.heartbeat('locked');
+    expect((await today(store, clock))?.totalMs).toBe(90 * MS.second);
+  });
+
+  it('heartbeat with no state yet is a no-op; active heartbeat equals flush("alarm")', async () => {
+    const { clock, store, tracker } = rig();
+    expect(await tracker.heartbeat('active')).toMatchObject({ creditedMs: 0, paused: true });
+    await tracker.setActive('a.example.com');
+    clock.advance(HEARTBEAT);
+    expect((await tracker.heartbeat('active')).creditedMs).toBe(HEARTBEAT);
+    expect((await today(store, clock))?.totalMs).toBe(HEARTBEAT);
+  });
+});

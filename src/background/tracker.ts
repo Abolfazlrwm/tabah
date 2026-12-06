@@ -102,6 +102,8 @@ interface CommitPlan {
   next?: (flushed: TrackingState) => TrackingState;
   /** Run the gamification hook (skipped when there was no prior state). */
   gamify: boolean;
+  /** The user is demonstrably present now (media playing) even without input. */
+  presentNow?: boolean;
 }
 
 export class Tracker {
@@ -170,16 +172,38 @@ export class Tracker {
    * activity evidence. Atomic — the check and the transition cannot be split
    * by a concurrent event.
    */
-  syncActive(rawDomain: string | null, idleState: IdleState = 'active'): Promise<FlushResult> {
+  syncActive(
+    rawDomain: string | null,
+    idleState: IdleState = 'active',
+    mediaPlaying = false,
+  ): Promise<FlushResult> {
     return this.serial(async () => {
       // chrome.idle only fires on TRANSITIONS: once the user is idle, a tab
       // event (auto-refresh, autoplay, a script opening a tab) must not resume
-      // accrual while nobody is at the keyboard.
-      if (idleState !== 'active') return this.pauseFor(idleState);
+      // accrual while nobody is at the keyboard — unless media is playing.
+      const effective = this.effectiveIdle(idleState, mediaPlaying);
+      if (effective !== 'active') return this.pauseFor(effective);
       const state = await this.getTrackingState();
       const domain = this.filterDomain(rawDomain);
-      if (!state || state.paused || state.activeDomain !== domain) return this.activate(rawDomain);
-      return this.commit(state, { reason: 'event', gamify: true });
+      if (!state || state.paused || state.activeDomain !== domain) {
+        return this.activate(rawDomain, mediaPlaying);
+      }
+      return this.commit(state, { reason: 'event', gamify: true, presentNow: mediaPlaying });
+    });
+  }
+
+  /**
+   * Record that the user was demonstrably present right now without input —
+   * e.g. the video they were watching just ended. A following idle pause is
+   * never back-dated past this moment.
+   */
+  notePresence(): Promise<void> {
+    return this.serial(async () => {
+      const state = await this.getTrackingState();
+      if (!state || state.paused) return;
+      const next = { ...state, lastPresenceAt: this.opts.now() };
+      await this.store.saveTrackingState(next);
+      this.state = next;
     });
   }
 
@@ -188,12 +212,17 @@ export class Tracker {
    * segment (as flush('alarm')); idle/locked → pause, so a missed or
    * out-of-order idle event can never leave the tracker accruing while away.
    */
-  heartbeat(idleState: IdleState = 'active'): Promise<FlushResult> {
+  heartbeat(idleState: IdleState = 'active', mediaPlaying = false): Promise<FlushResult> {
     return this.serial(async () => {
       const state = await this.getTrackingState();
       if (!state) return EMPTY_FLUSH;
-      if (idleState !== 'active' && !state.paused) return this.pauseFor(idleState);
-      return this.commit(state, { reason: 'alarm', gamify: true });
+      const effective = this.effectiveIdle(idleState, mediaPlaying);
+      if (effective !== 'active' && !state.paused) return this.pauseFor(effective);
+      return this.commit(state, {
+        reason: 'alarm',
+        gamify: true,
+        presentNow: mediaPlaying && !state.paused,
+      });
     });
   }
 
@@ -208,11 +237,34 @@ export class Tracker {
   }
 
   /** Idle state changed. `idle`/`locked` pause accrual, `active` resumes. */
-  handleIdleChanged(idleState: IdleState, rawDomain: string | null): Promise<FlushResult> {
-    return this.serial(() => {
-      if (idleState === 'active') return this.activate(rawDomain);
-      return this.pauseFor(idleState);
+  handleIdleChanged(
+    idleState: IdleState,
+    rawDomain: string | null,
+    mediaPlaying = false,
+  ): Promise<FlushResult> {
+    return this.serial(async () => {
+      const effective = this.effectiveIdle(idleState, mediaPlaying);
+      if (effective === 'active') {
+        // Input resumed, or media keeps the user present: resume, or keep the
+        // running segment going without counting a new visit.
+        const state = await this.getTrackingState();
+        const domain = this.filterDomain(rawDomain);
+        if (idleState !== 'active' && state && !state.paused && state.activeDomain === domain) {
+          return this.commit(state, { reason: 'event', gamify: true, presentNow: true });
+        }
+        return this.activate(rawDomain, mediaPlaying);
+      }
+      return this.pauseFor(effective);
     });
+  }
+
+  /**
+   * Watching a video or sitting in a call produces no input, so the OS says
+   * `idle` while the user is clearly there. An audible active tab therefore
+   * counts as presence (when the user enabled it). A locked screen never does.
+   */
+  private effectiveIdle(idleState: IdleState, mediaPlaying: boolean): IdleState {
+    return idleState === 'idle' && mediaPlaying ? 'active' : idleState;
   }
 
   /** Browser just started (fresh session). Recover state, credit leftovers. */
@@ -253,7 +305,7 @@ export class Tracker {
   // Transition bodies — only ever called inside serial()
   // -------------------------------------------------------------------------
 
-  private async activate(rawDomain: string | null): Promise<FlushResult> {
+  private async activate(rawDomain: string | null, mediaPlaying = false): Promise<FlushResult> {
     const now = this.opts.now();
     const prev = await this.getTrackingState();
     const domain = this.filterDomain(rawDomain);
@@ -271,11 +323,18 @@ export class Tracker {
 
     if (!prev) {
       // Nothing to flush yet: record the visit and the new segment together.
+      if (mediaPlaying) next.lastPresenceAt = now;
       await this.store.mutate((data) => extra?.(data), { trackingState: next });
       this.state = next;
       return EMPTY_FLUSH;
     }
-    return this.commit(prev, { reason: 'event', gamify: true, extra, next: () => next });
+    return this.commit(prev, {
+      reason: 'event',
+      gamify: true,
+      extra,
+      next: () => next,
+      presentNow: mediaPlaying,
+    });
   }
 
   private async pause(idleSince?: number): Promise<FlushResult> {
@@ -299,9 +358,14 @@ export class Tracker {
 
   /** `idle` arrives one detection interval after the last input; `locked`
    *  fires at the moment of locking, so only `idle` is back-dated. */
-  private pauseFor(idleState: Exclude<IdleState, 'active'>): Promise<FlushResult> {
-    const idleSince =
-      idleState === 'idle' ? this.opts.now() - this.opts.idleThresholdMs : undefined;
+  private async pauseFor(idleState: Exclude<IdleState, 'active'>): Promise<FlushResult> {
+    if (idleState !== 'idle') return this.pause();
+    // Back-date to the last input, but never past the last proof of presence.
+    const state = await this.getTrackingState();
+    const idleSince = Math.max(
+      this.opts.now() - this.opts.idleThresholdMs,
+      state?.lastPresenceAt ?? -Infinity,
+    );
     return this.pause(idleSince);
   }
 
@@ -367,6 +431,10 @@ export class Tracker {
       paused: plan.reason === 'final' ? true : state.paused,
     };
     const next = plan.next ? plan.next(advanced) : advanced;
+    if (next.paused)
+      delete next.lastPresenceAt; // a pause consumes the evidence
+    else if (plan.presentNow) next.lastPresenceAt = now;
+    else if (state.lastPresenceAt !== undefined) next.lastPresenceAt ??= state.lastPresenceAt;
     next.recentCredits = this.nextRecentCredits(state, plan, domain, credit, now);
     if (next.recentCredits.length === 0) delete next.recentCredits;
 

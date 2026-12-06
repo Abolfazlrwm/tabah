@@ -79,10 +79,9 @@ export function domainDisplayName(domain: string): string {
 
 /**
  * Match a domain against the exclusion list.
- * Patterns: exact host (`youtube.com`) or wildcard subdomains (`*.google.com`
- * matches `mail.google.com` but not `google.com` itself). Matching is on the
- * full host including subdomains: `mail.google.com` matches `google.com` too
- * (subdomains of an excluded host are excluded).
+ * A pattern covers its host and every subdomain: `google.com` matches
+ * `google.com` and `mail.google.com`. The `*.google.com` form is accepted for
+ * familiarity and behaves the same way.
  */
 export function isExcluded(domain: string | null, excludedSites: string[]): boolean {
   if (!domain) return false;

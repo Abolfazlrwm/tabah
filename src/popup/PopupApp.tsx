@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   Flame,
+  Timer,
   RefreshCw,
   Trophy,
   Zap,
@@ -17,6 +18,7 @@ import { useAppStore, roastContext } from '../store/useAppStore';
 import { Button, Card, DomainFavicon, LoadingPanel, ProgressBar, Chip } from '../components/ui';
 import { Mascot, MOOD_LABELS } from '../components/Mascot';
 import { formatDuration } from '../core/time';
+import { limitStatuses } from '../core/limits';
 import { domainDisplayName } from '../core/urls';
 import { dailyRoast, domainRoast, oneLiner, type RoastContext } from '../core/roast/engine';
 import { mascotState } from '../core/mascot/state';
@@ -103,6 +105,7 @@ export default function PopupApp() {
       : undefined;
   const deltaTone = delta < 0 ? 'positive' : delta > 0 ? 'negative' : 'neutral';
   const top3 = (snap.today?.domains ?? []).slice(0, 3);
+  const limits = limitStatuses(snap.today?.domains ?? [], snap.settings.siteLimits);
   const maxMs = top3[0]?.ms ?? 1;
 
   return (
@@ -230,6 +233,42 @@ export default function PopupApp() {
           )}
         </Card>
       </section>
+
+      {/* Daily limits (only when the user set some) */}
+      {limits.length > 0 && (
+        <section className="mx-4 mt-3">
+          <Card padding="p-3">
+            <div className="mb-2.5 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">
+              <Timer size={12} /> Daily limits
+            </div>
+            <div className="space-y-2.5">
+              {limits.slice(0, 4).map((l) => {
+                const over = l.usedMs >= l.limitMs;
+                return (
+                  <div key={l.pattern}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-micro font-medium">
+                        {domainDisplayName(l.pattern.replace(/^\*\./, ''))}
+                      </span>
+                      <span
+                        className={`text-2xs tabular-nums ${over ? 'font-semibold text-danger' : 'text-muted'}`}
+                      >
+                        {formatDuration(l.usedMs)} / {formatDuration(l.limitMs)}
+                      </span>
+                    </div>
+                    <ProgressBar
+                      value={l.fraction}
+                      height="h-1"
+                      className="mt-1"
+                      color={over ? 'rgb(var(--c-danger))' : undefined}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </section>
+      )}
 
       {/* Week chart */}
       <section className="mx-4 mt-3">

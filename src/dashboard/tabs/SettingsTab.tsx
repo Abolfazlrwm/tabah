@@ -20,6 +20,9 @@ import type { ImportPreview, RoastIntensity } from '../../core/types';
 import { buildImportPreview, MAX_IMPORT_BYTES } from '../../core/transfer';
 import { formatDuration } from '../../core/time';
 import { isExcluded, normalizeExclusionPattern } from '../../core/urls';
+import { limitStatuses } from '../../core/limits';
+
+const LIMIT_CHOICES = [15, 30, 45, 60, 90, 120, 180, 240];
 
 export function SettingsTab() {
   const snap = useAppStore();
@@ -35,6 +38,23 @@ export function SettingsTab() {
   const [confirmErase, setConfirmErase] = useState<string | null>(null);
   const [siteMessage, setSiteMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [limitSite, setLimitSite] = useState('');
+  const [limitMinutes, setLimitMinutes] = useState(60);
+  const [limitError, setLimitError] = useState<string | null>(null);
+  const limitEntries = Object.entries(snap.settings.siteLimits).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  const usedToday = (pattern: string) =>
+    limitStatuses(snap.today?.domains ?? [], { [pattern]: 1 })[0]?.usedMs ?? 0;
+
+  const submitLimit = async () => {
+    const ok = await snap.setSiteLimit(limitSite, limitMinutes);
+    if (!ok) {
+      setLimitError('Enter a valid domain or paste a link, e.g. "youtube.com".');
+      return;
+    }
+    setLimitSite('');
+  };
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return;
@@ -143,6 +163,18 @@ export function SettingsTab() {
             label="Achievement notifications"
             description="Toast when a badge unlocks (achievements themselves are always evaluated)."
           />
+          <Toggle
+            checked={snap.settings.countMedia}
+            onChange={(v) => void snap.updateSettings({ countMedia: v })}
+            label="Count video and audio as activity"
+            description="Keeps the clock running while the active tab plays sound — a film or a call — even if you don't touch the mouse."
+          />
+          <Toggle
+            checked={snap.settings.showBadge}
+            onChange={(v) => void snap.updateSettings({ showBadge: v })}
+            label="Show today's time on the toolbar icon"
+            description="A small counter on the TABAH! icon, e.g. 2:05."
+          />
         </div>
       </Card>
 
@@ -209,6 +241,85 @@ export function SettingsTab() {
           Excluding a domain also blocks its subdomains and stops tracking it from now on. Past
           stats stay unless you tick &ldquo;erase past data&rdquo;.
         </p>
+      </Card>
+
+      {/* Daily limits */}
+      <Card>
+        <SectionTitle
+          title="Daily limits"
+          hint="A heads-up when a site eats more of your day than you planned. Nothing is blocked."
+        />
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitLimit();
+          }}
+        >
+          <input
+            type="text"
+            value={limitSite}
+            onChange={(e) => {
+              setLimitSite(e.target.value);
+              setLimitError(null);
+            }}
+            placeholder="youtube.com"
+            className="min-w-0 flex-1 rounded-tile border border-line/25 bg-surface-2/60 px-3 py-2 text-micro placeholder:text-muted/60 focus:border-primary/50 focus:outline-none"
+            aria-label="Site to limit"
+            aria-invalid={limitError ? true : undefined}
+            aria-describedby={limitError ? 'limit-error' : undefined}
+          />
+          <select
+            value={limitMinutes}
+            onChange={(e) => setLimitMinutes(Number(e.target.value))}
+            className="rounded-tile border border-line/25 bg-surface px-2.5 py-2 text-micro"
+            aria-label="Daily limit"
+          >
+            {LIMIT_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {formatDuration(m * 60_000)} a day
+              </option>
+            ))}
+          </select>
+          <Button type="submit" disabled={!limitSite.trim()}>
+            Set limit
+          </Button>
+        </form>
+        {limitError && (
+          <p id="limit-error" role="alert" className="text-2xs text-danger mt-2">
+            {limitError}
+          </p>
+        )}
+        {limitEntries.length === 0 ? (
+          <p className="text-2xs text-muted mt-3">
+            No limits yet. Try one for the site you open &ldquo;just for a second&rdquo;.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line/10">
+            {limitEntries.map(([pattern, minutes]) => {
+              const used = usedToday(pattern);
+              const over = used >= minutes * 60_000;
+              return (
+                <li key={pattern} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-micro font-medium">{pattern}</span>
+                  <span
+                    className={`text-2xs tabular-nums ${over ? 'font-semibold text-danger' : 'text-muted'}`}
+                  >
+                    {formatDuration(used)} of {formatDuration(minutes * 60_000)} today
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void snap.setSiteLimit(pattern, null)}
+                    title={`Remove the limit for ${pattern}`}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
 
       {/* Roast intensity */}

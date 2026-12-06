@@ -32,6 +32,7 @@ import {
 } from './types';
 import { dayKey, prevDayKey } from './time';
 import { isValidHostname } from './urls';
+import { sanitizeLimits } from './limits';
 
 export const DATA_KEY = 'tabah:data';
 export const TRACKING_KEY = 'tabah:tracking';
@@ -52,6 +53,9 @@ export function defaultSettings(): Settings {
     roastIntensity: 'savage',
     achievementNotifications: true,
     theme: 'dark',
+    showBadge: true,
+    countMedia: true,
+    siteLimits: {},
   };
 }
 
@@ -148,7 +152,7 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   };
 }
 
-function sanitizeSettings(raw: unknown): Settings {
+export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
   if (!isRecord(raw)) return d;
   const intensity = raw.roastIntensity;
@@ -163,6 +167,9 @@ function sanitizeSettings(raw: unknown): Settings {
         : d.roastIntensity,
     achievementNotifications: bool(raw.achievementNotifications, d.achievementNotifications),
     theme: raw.theme === 'light' ? 'light' : d.theme,
+    showBadge: bool(raw.showBadge, d.showBadge),
+    countMedia: bool(raw.countMedia, d.countMedia),
+    siteLimits: sanitizeLimits(raw.siteLimits),
   };
 }
 
@@ -439,6 +446,8 @@ export class TabahStore {
       paused: bool(value.paused, false),
     };
     if (state.segmentStart <= 0) return null;
+    const presence = num(value.lastPresenceAt, 0);
+    if (presence > 0) state.lastPresenceAt = presence;
     const recent = sanitizeRecentCredits(value.recentCredits);
     if (recent.length > 0) state.recentCredits = recent;
     return state;

@@ -159,3 +159,27 @@ export function faviconUrl(domain: string, size = 32): string | null {
   if (typeof chrome === 'undefined' || !chrome.runtime?.getURL) return null;
   return `${chrome.runtime.getURL('/_favicon/')}?pageUrl=${encodeURIComponent(`https://${domain}`)}&size=${size}`;
 }
+
+/**
+ * Normalize what a user typed or pasted into the exclusion box.
+ * Accepts `example.com`, `*.example.com`, full URLs (`https://www.x.com/a?b`),
+ * hosts with ports or paths, and internationalized names (`пример.рф` →
+ * punycode, the form the tracker records). Returns the canonical pattern, or
+ * null when it cannot name a host.
+ */
+export function normalizeExclusionPattern(input: string): string | null {
+  let value = input.trim().toLowerCase();
+  if (!value) return null;
+  const wildcard = value.startsWith('*.');
+  if (wildcard) value = value.slice(2);
+  if (value.includes('*')) return null;
+  let host: string;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(value) ? value : `http://${value}`).hostname;
+  } catch {
+    return null;
+  }
+  host = stripWww(host.replace(/\.$/, ''));
+  if (!host || isIpHost(host) || !isValidHostname(host)) return null;
+  return wildcard ? `*.${host}` : host;
+}

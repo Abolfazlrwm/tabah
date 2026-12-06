@@ -16,7 +16,12 @@
  * silently degrading to UTC and passing vacuously.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Tracker, SEGMENT_CAP_MS, EVENT_GRACE_MS, continuesStreak } from '../src/background/tracker';
+import {
+  Tracker,
+  SEGMENT_CAP_MS,
+  EVENT_GRACE_MS,
+  continuesStreak,
+} from '../src/background/tracker';
 import { TabahStore } from '../src/core/storage';
 import { aggregateRange, trailingDayKeys } from '../src/core/aggregations';
 import { dayKey, dayStart, nextDayKey, prevDayKey, splitAcrossDays, MS } from '../src/core/time';
@@ -235,5 +240,25 @@ describe('streak continuity across DST days', () => {
     expect(continuesStreak('2026-11-02', '2026-11-02')).toBe(false); // same day
     expect(continuesStreak('2026-11-01', '2026-11-03')).toBe(false); // gap
     expect(continuesStreak(null, '2026-11-01')).toBe(true); // first ever
+  });
+});
+
+describe('UI snapshot across DST (America/New_York)', () => {
+  it('"yesterday" right after the 23h spring-forward day is that day, not two days back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(localTime(2026, 3, 9, 0, 30)); // 00:30, the day after the 23h day
+      const { useAppStore } = await import('../src/store/useAppStore');
+      useAppStore.setState(useAppStore.getInitialState());
+      await useAppStore.getState().init();
+      const snap = useAppStore.getState();
+      expect(snap.today?.date).toBe('2026-03-09');
+      expect(snap.yesterday?.date).toBe('2026-03-08'); // now − 24h would give 03-07
+      // The demo fixture is calendar-stepped too: 14 consecutive day slots.
+      expect(snap.history14.map((d) => d.date)).toEqual(trailingDayKeys('2026-03-09', 14));
+      expect(snap.history14.every((d) => d.totalMs > 0)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

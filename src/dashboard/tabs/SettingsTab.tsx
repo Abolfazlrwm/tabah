@@ -17,8 +17,9 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import { Button, Card, Chip, ConfirmDialog, SectionTitle, Toggle } from '../../components/ui';
 import type { ImportPreview, RoastIntensity } from '../../core/types';
-import { buildImportPreview } from '../../core/transfer';
+import { buildImportPreview, MAX_IMPORT_BYTES } from '../../core/transfer';
 import { formatDuration } from '../../core/time';
+import { isExcluded, normalizeExclusionPattern } from '../../core/urls';
 
 export function SettingsTab() {
   const snap = useAppStore();
@@ -29,35 +30,92 @@ export function SettingsTab() {
   const [importRaw, setImportRaw] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('merge');
   const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<'import' | 'export' | null>(null);
+  const [erasePast, setErasePast] = useState(false);
+  const [confirmErase, setConfirmErase] = useState<string | null>(null);
+  const [siteMessage, setSiteMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return;
-    const raw = await file.text();
-    const preview = buildImportPreview(raw);
-    setImportRaw(raw);
-    setImportPreview(preview);
     setImportMessage(null);
+    // Reject before reading: never pull a huge file into memory.
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportRaw(null);
+      setImportPreview(null);
+      setImportMessage({ ok: false, text: 'File is too large to be a TABAH! export.' });
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    const raw = await file.text();
+    setImportRaw(raw);
+    setImportPreview(buildImportPreview(raw));
   };
 
-  const confirmImport = () => {
-    if (!importRaw) return;
-    const result = snap.importStats(importRaw, importMode);
-    setImportMessage({ ok: result.ok, text: result.message });
-    setImportPreview(null);
-    setImportRaw(null);
-    if (fileRef.current) fileRef.current.value = '';
+  const confirmImport = async () => {
+    if (!importRaw || busy) return;
+    setBusy('import');
+    try {
+      const result = await snap.importStats(importRaw, importMode);
+      setImportMessage({ ok: result.ok, text: result.message });
+    } finally {
+      setBusy(null);
+      setImportPreview(null);
+      setImportRaw(null);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const runExport = async () => {
+    if (busy) return;
+    setBusy('export');
+    try {
+      const result = await snap.exportStats();
+      setImportMessage({ ok: result.ok, text: result.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const excludeSite = async (pattern: string, erase: boolean) => {
+    const added = await snap.addExcludedSite(pattern);
+    const purged = erase ? await snap.forgetSite(pattern) : null;
+    setNewSite('');
+    setErasePast(false);
+    if (purged && purged.hosts.length > 0) {
+      setSiteMessage(
+        `Excluded ${pattern} and erased ${formatDuration(purged.removedMs)} across ${purged.dayCount} day(s).`,
+      );
+    } else if (erase) {
+      setSiteMessage(
+        `${added ? 'Excluded' : 'Already excluded:'} ${pattern} — no stored history to erase.`,
+      );
+    } else {
+      setSiteMessage(added ? `Excluded ${pattern}. Past stats are kept.` : null);
+    }
   };
 
   const submitSite = async () => {
     setSiteError(null);
+    setSiteMessage(null);
     if (!newSite.trim()) return;
-    const ok = await snap.addExcludedSite(newSite);
-    if (!ok) {
-      setSiteError('Enter a valid domain, e.g. "bank.com" or "*.google.com".');
+    const pattern = normalizeExclusionPattern(newSite);
+    if (!pattern) {
+      setSiteError(
+        'Enter a valid domain or URL, e.g. "bank.com", "*.google.com" or a pasted link.',
+      );
       return;
     }
-    setNewSite('');
+    const covered = isExcluded(pattern.replace(/^\*\./, ''), snap.settings.excludedSites);
+    if (covered && !erasePast) {
+      setSiteError(`${pattern} is already excluded.`);
+      return;
+    }
+    if (erasePast) {
+      setConfirmErase(pattern); // destructive: confirm first
+      return;
+    }
+    await excludeSite(pattern, false);
   };
 
   return (
@@ -105,15 +163,35 @@ export function SettingsTab() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') void submitSite();
             }}
-            placeholder="example.com  ·  *.google.com"
+            placeholder="example.com  ·  *.google.com  ·  or paste a link"
             className="min-w-0 flex-1 rounded-tile border border-line/25 bg-surface-2/60 px-3 py-2 text-micro placeholder:text-muted/60 focus:border-primary/50 focus:outline-none"
             aria-label="Domain to exclude"
+            aria-invalid={siteError ? true : undefined}
+            aria-describedby={siteError ? 'exclude-error' : undefined}
           />
           <Button onClick={() => void submitSite()} disabled={!newSite.trim()}>
             Exclude
           </Button>
         </div>
-        {siteError && <p className="text-2xs text-danger mt-2">{siteError}</p>}
+        <label className="mt-2 flex items-center gap-2 text-2xs text-muted">
+          <input
+            type="checkbox"
+            checked={erasePast}
+            onChange={(e) => setErasePast(e.target.checked)}
+            className="accent-current"
+          />
+          Also erase this site&apos;s past data (cannot be undone)
+        </label>
+        {siteError && (
+          <p id="exclude-error" role="alert" className="text-2xs text-danger mt-2">
+            {siteError}
+          </p>
+        )}
+        {siteMessage && (
+          <p role="status" className="text-2xs text-success mt-2">
+            {siteMessage}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           {snap.settings.excludedSites.length === 0 ? (
             <p className="text-2xs text-muted">
@@ -128,8 +206,8 @@ export function SettingsTab() {
           )}
         </div>
         <p className="text-2xs text-muted mt-3">
-          Excluding a domain also blocks its subdomains. Exclusions apply retroactively to future
-          tracking only — past stats stay put.
+          Excluding a domain also blocks its subdomains and stops tracking it from now on. Past
+          stats stay unless you tick &ldquo;erase past data&rdquo;.
         </p>
       </Card>
 
@@ -170,8 +248,8 @@ export function SettingsTab() {
         <div className="grid grid-cols-2 gap-2">
           {(
             [
-              { id: 'dark', label: 'Dark', desc: 'Deep charcoal + purple' },
-              { id: 'light', label: 'Light', desc: 'Bright & clean' },
+              { id: 'dark', label: 'Dark', desc: 'Warm charcoal + coral' },
+              { id: 'light', label: 'Light', desc: 'Warm paper + ink' },
             ] as const
           ).map((opt) => (
             <button
@@ -195,8 +273,8 @@ export function SettingsTab() {
       <Card>
         <SectionTitle title="Your data" hint="Export, import or nuke — all local, all yours." />
         <div className="flex flex-wrap gap-2">
-          <Button variant="soft" onClick={() => snap.exportStats()}>
-            <Download size={14} /> Export stats (JSON)
+          <Button variant="soft" onClick={() => void runExport()} disabled={busy !== null}>
+            <Download size={14} /> {busy === 'export' ? 'Exporting…' : 'Export stats (JSON)'}
           </Button>
           <Button variant="soft" onClick={() => fileRef.current?.click()}>
             <Upload size={14} /> Import stats
@@ -252,8 +330,8 @@ export function SettingsTab() {
                     <option value="merge">Merge with current data</option>
                     <option value="replace">Replace current data</option>
                   </select>
-                  <Button size="sm" onClick={confirmImport}>
-                    Import now
+                  <Button size="sm" onClick={() => void confirmImport()} disabled={busy !== null}>
+                    {busy === 'import' ? 'Importing…' : 'Import now'}
                   </Button>
                   <Button
                     size="sm"
@@ -281,10 +359,27 @@ export function SettingsTab() {
         )}
 
         {importMessage && (
-          <p className={`mt-3 text-2xs ${importMessage.ok ? 'text-success' : 'text-danger'}`}>
+          <p
+            role={importMessage.ok ? 'status' : 'alert'}
+            className={`mt-3 text-2xs ${importMessage.ok ? 'text-success' : 'text-danger'}`}
+          >
             {importMessage.text}
           </p>
         )}
+
+        <ConfirmDialog
+          open={confirmErase !== null}
+          title={`Erase all history for ${confirmErase ?? ''}?`}
+          message="Every stored day for this site (and its subdomains) is deleted and day totals are reduced to match. It is also excluded from future tracking. Achievements already earned are kept. There is no undo — export first if unsure."
+          confirmLabel="Exclude & erase"
+          danger
+          onCancel={() => setConfirmErase(null)}
+          onConfirm={() => {
+            const pattern = confirmErase;
+            setConfirmErase(null);
+            if (pattern) void excludeSite(pattern, true);
+          }}
+        />
 
         <ConfirmDialog
           open={confirmReset}
@@ -294,12 +389,18 @@ export function SettingsTab() {
           danger
           onCancel={() => setConfirmReset(false)}
           onConfirm={() => {
-            void snap.resetUsage();
             setConfirmReset(false);
-            setImportMessage({
-              ok: true,
-              text: 'All usage data wiped. A fresh start, clean slate, zero sins.',
-            });
+            void snap
+              .resetUsage()
+              .then(() =>
+                setImportMessage({
+                  ok: true,
+                  text: 'All usage data wiped. A fresh start, clean slate, zero sins.',
+                }),
+              )
+              .catch(() =>
+                setImportMessage({ ok: false, text: 'Reset failed — nothing was deleted.' }),
+              );
           }}
         />
       </Card>

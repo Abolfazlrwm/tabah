@@ -31,12 +31,15 @@ import {
   type TrackingState,
 } from './types';
 import { dayKey, prevDayKey } from './time';
+import { isValidHostname } from './urls';
 
 export const DATA_KEY = 'tabah:data';
 export const TRACKING_KEY = 'tabah:tracking';
 
 /** How many days of history to retain (storage hygiene). */
 const MAX_RETAINED_DAYS = 400;
+/** Longest possible local day (DST fall-back) — the per-day sanity ceiling. */
+const MAX_DAY_MS = 25 * 3_600_000;
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -89,6 +92,17 @@ function isDayKey(v: unknown): v is string {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 }
 
+/** Keys that are safe to use on a plain object (no prototype mutation). */
+function isSafeKey(key: string): boolean {
+  return (
+    key.length > 0 &&
+    key.length <= 64 &&
+    key !== '__proto__' &&
+    key !== 'constructor' &&
+    key !== 'prototype'
+  );
+}
+
 function num(v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 }
@@ -102,18 +116,30 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   if (!isRecord(raw)) return null;
   const byDomain: Record<string, DayStats['byDomain'][string]> = {};
   const domains = isRecord(raw.byDomain) ? raw.byDomain : {};
-  for (const [domain, stats] of Object.entries(domains)) {
-    if (!isRecord(stats) || typeof domain !== 'string' || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))
-      continue;
-    byDomain[domain] = {
+  for (const [key, stats] of Object.entries(domains)) {
+    // Same hostname rule the tracker records with (punycode TLDs, intranet
+    // hosts…) — a stricter check here used to drop recorded time on reload.
+    const domain = key.toLowerCase();
+    if (!isRecord(stats) || !isValidHostname(domain)) continue;
+    const entry = {
       domain,
-      ms: num(stats.ms, 0, 0, 24 * 3_600_000),
+      ms: num(stats.ms, 0, 0, MAX_DAY_MS),
       visits: num(stats.visits, 0, 0, 100_000),
       firstVisit: num(stats.firstVisit, 0),
       lastVisit: num(stats.lastVisit, 0),
     };
+    const existing = byDomain[domain];
+    if (existing) {
+      // Case variants of one host (hand-edited / foreign files) merge.
+      existing.ms = Math.min(MAX_DAY_MS, existing.ms + entry.ms);
+      existing.visits += entry.visits;
+      existing.firstVisit = Math.min(existing.firstVisit, entry.firstVisit);
+      existing.lastVisit = Math.max(existing.lastVisit, entry.lastVisit);
+    } else {
+      byDomain[domain] = entry;
+    }
   }
-  const totalMs = num(raw.totalMs, 0, 0, 24 * 3_600_000);
+  const totalMs = num(raw.totalMs, 0, 0, MAX_DAY_MS);
   return {
     date,
     totalMs,
@@ -146,6 +172,9 @@ function sanitizeProfile(raw: unknown): Profile {
   const achievements: Profile['achievements'] = {};
   if (isRecord(raw.achievements)) {
     for (const [id, state] of Object.entries(raw.achievements)) {
+      // Ids become object keys: never accept prototype-shaped keys from an
+      // imported or hand-edited file.
+      if (!isSafeKey(id)) continue;
       if (isRecord(state) && typeof state.unlockedAt === 'number') {
         achievements[id] = { unlockedAt: state.unlockedAt, seen: bool(state.seen, false) };
       }
@@ -157,7 +186,7 @@ function sanitizeProfile(raw: unknown): Profile {
     ? challengesRaw.items
         .filter(
           (c): c is { id: string; status: string; completedAt?: unknown } =>
-            isRecord(c) && typeof c.id === 'string',
+            isRecord(c) && typeof c.id === 'string' && isSafeKey(c.id),
         )
         .map((c) => ({
           id: c.id,

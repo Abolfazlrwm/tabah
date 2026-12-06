@@ -38,12 +38,28 @@ export function extractDomain(rawUrl: string | undefined | null): string | null 
   if (!rawUrl || !isTrackableUrl(rawUrl)) return null;
   try {
     const url = new URL(rawUrl);
-    const host = url.hostname.toLowerCase();
-    if (!host || host === 'localhost' || isIpHost(host)) return null;
+    // `example.com.` (fully-qualified) is the same site as `example.com`.
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (!host || host === 'localhost' || isIpHost(host) || !isValidHostname(host)) return null;
     return stripWww(host);
   } catch {
     return null;
   }
+}
+
+/** One DNS label: 1–63 chars, alphanumeric edges (underscore tolerated, as browsers do). */
+const HOST_LABEL = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
+
+/**
+ * The single definition of a storable hostname, shared by the tracker's
+ * extraction path and the storage sanitizer — they must never disagree, or
+ * recorded time is silently dropped on the next load. Accepts punycode
+ * (`xn--…`, i.e. every internationalized domain/TLD) and single-label
+ * intranet hosts; expects lower-case input.
+ */
+export function isValidHostname(host: string): boolean {
+  if (host.length === 0 || host.length > 253) return false;
+  return host.split('.').every((label) => HOST_LABEL.test(label));
 }
 
 function isIpHost(host: string): boolean {

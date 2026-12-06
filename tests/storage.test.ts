@@ -59,9 +59,9 @@ describe('validation & repair', () => {
     expect(day?.byDomain['evil.com']?.visits).toBe(0);
   });
 
-  it('sanitizeDay caps impossible day totals (>24h)', () => {
+  it('sanitizeDay caps impossible day totals (>25h, the longest DST day)', () => {
     const day = sanitizeDay({ totalMs: 99 * MS.hour, byDomain: {} }, '2026-01-01');
-    expect(day?.totalMs).toBeLessThanOrEqual(24 * MS.hour);
+    expect(day?.totalMs).toBe(25 * MS.hour);
   });
 
   it('validateData rejects non-objects and repairs corrupt sections', () => {

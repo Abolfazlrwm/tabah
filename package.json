@@ -22,7 +22,8 @@
     "verify": "node scripts/verify-build.mjs",
     "budget": "node scripts/budget.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "a11y": "node scripts/a11y.mjs"
+    "a11y": "node scripts/a11y.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.462.0",

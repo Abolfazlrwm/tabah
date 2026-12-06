@@ -81,3 +81,6 @@ jobs:
 
       - name: Accessibility audit (axe-core · WCAG 2.x A/AA · both themes)
         run: npm run a11y
+
+      - name: End-to-end tracking (real browsing → stored stats · exclude & erase)
+        run: npm run e2e

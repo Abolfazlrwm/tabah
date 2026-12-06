@@ -67,6 +67,7 @@ export default defineConfig({
         'src/core/mascot/state.ts': { lines: 89, branches: 80 },
         'src/background/tracker.ts': { lines: 100, branches: 100 },
         'src/background/messages.ts': { lines: 100, branches: 100 },
+        'src/core/privacy.ts': { lines: 100, branches: 100, functions: 100 },
       },
     },
   },

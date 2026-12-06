@@ -1,0 +1,9 @@
+# Normalize line endings: the repo is LF-only (Prettier's default endOfLine).
+# Without this, editors and tools on Windows can silently commit CRLF files,
+# turning one-line changes into whole-file diffs.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.zip binary

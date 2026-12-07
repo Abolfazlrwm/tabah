@@ -29,6 +29,22 @@ const AXE = require.resolve('axe-core/axe.min.js');
 const AXE_SRC = readFileSync(AXE, 'utf8');
 const DIST = resolve('dist');
 const FAILING_IMPACTS = new Set(['critical', 'serious']);
+/** Runs the injected axe-core and returns violations as plain data. A constant: nothing is interpolated. */
+const RUN_AXE = `window.axe.run(document, {
+  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+  resultTypes: ['violations'],
+}).then(function (r) {
+  return r.violations.map(function (v) {
+    return {
+      id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,
+      targets: v.nodes.slice(0, 6).map(function (n) { return n.target.join(' '); }),
+      detail: v.nodes.slice(0, 6).map(function (n) {
+        var summary = n.failureSummary || '';
+        return summary.split('\\n').slice(1).join(' ') || summary;
+      }),
+    };
+  });
+})`;
 const surfaces = [];
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'tabah-a11y-'));
@@ -68,23 +84,16 @@ try {
     }
     // MV3's strict CSP (`script-src 'self'`) blocks any injected <script>, so axe
     // runs through CDP Runtime.evaluate — the DevTools channel, main world, CSP-immune.
-    // axe source is JSON-stringified so its own backticks/quotes can't break the template.
-    const runAxe = `(function(){ var axeSource = ${JSON.stringify(AXE_SRC)}; (0, eval)(axeSource);
-      return window.axe.run(document, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-        resultTypes: ['violations'],
-      }).then(function(r){
-        return r.violations.map(function(v){
-          return { id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,
-                   targets: v.nodes.slice(0, 6).map(function(n){ return n.target.join(' '); }),
-                   detail: v.nodes.slice(0, 6).map(function(n){ return (n.failureSummary || '').split('\\n').slice(1).join(' ') || (n.failureSummary || ''); }) };
-        });
-      });
-    })()`;
+    // Two evaluations, no code built from data: axe-core's own source as-is, then
+    // the fixed RUN_AXE expression.
     const cdp = await context.newCDPSession(page);
     await cdp.send('Runtime.enable');
+    const injected = await cdp.send('Runtime.evaluate', { expression: AXE_SRC });
+    if (injected.exceptionDetails) {
+      throw new Error(`axe failed to load on ${label}: ${injected.exceptionDetails.text}`);
+    }
     const { result } = await cdp.send('Runtime.evaluate', {
-      expression: runAxe,
+      expression: RUN_AXE,
       awaitPromise: true,
       returnByValue: true,
     });

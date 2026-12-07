@@ -43,7 +43,6 @@ import {
   sanitizeExportBundle,
 } from '../core/transfer';
 import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
-import { buildDemoData } from './demoData';
 
 export interface ChallengeView {
   id: string;
@@ -119,8 +118,15 @@ export interface OperationResult {
 // ---------------------------------------------------------------------------
 
 let demoData: TabahData | null = null;
-function getDemo(): TabahData {
-  if (!demoData) demoData = buildDemoData();
+let demoFixture: Promise<TabahData> | null = null;
+
+/**
+ * The sample data, built on first use. It is a separate chunk: only previews
+ * outside the extension need it, so the installed extension never downloads it.
+ */
+async function getDemo(): Promise<TabahData> {
+  demoFixture ??= import('./demoData').then((module) => module.buildDemoData());
+  demoData ??= await demoFixture;
   return demoData;
 }
 
@@ -128,7 +134,7 @@ function getDemo(): TabahData {
 const demoStore: TabahStore = new TabahStore(
   {
     async get(keys) {
-      const data = getDemo();
+      const data = await getDemo();
       const out: Record<string, unknown> = {};
       const wanted = Array.isArray(keys)
         ? keys

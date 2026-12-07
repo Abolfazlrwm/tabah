@@ -100,8 +100,6 @@ interface CommitPlan {
   extra?: (data: TabahData) => void;
   /** Tracking state to adopt after the flush (defaults to the advanced segment). */
   next?: (flushed: TrackingState) => TrackingState;
-  /** Run the gamification hook (skipped when there was no prior state). */
-  gamify: boolean;
   /** The user is demonstrably present now (media playing) even without input. */
   presentNow?: boolean;
 }
@@ -187,7 +185,7 @@ export class Tracker {
       if (!state || state.paused || state.activeDomain !== domain) {
         return this.activate(rawDomain, mediaPlaying);
       }
-      return this.commit(state, { reason: 'event', gamify: true, presentNow: mediaPlaying });
+      return this.commit(state, { reason: 'event', presentNow: mediaPlaying });
     });
   }
 
@@ -219,7 +217,6 @@ export class Tracker {
       if (effective !== 'active' && !state.paused) return this.pauseFor(effective);
       return this.commit(state, {
         reason: 'alarm',
-        gamify: true,
         presentNow: mediaPlaying && !state.paused,
       });
     });
@@ -249,7 +246,7 @@ export class Tracker {
         const state = await this.getTrackingState();
         const domain = this.filterDomain(rawDomain);
         if (idleState !== 'active' && state && !state.paused && state.activeDomain === domain) {
-          return this.commit(state, { reason: 'event', gamify: true, presentNow: true });
+          return this.commit(state, { reason: 'event', presentNow: true });
         }
         return this.activate(rawDomain, mediaPlaying);
       }
@@ -281,7 +278,6 @@ export class Tracker {
       // park until the first real event resolves a tab.
       const flushed = await this.commit(state, {
         reason: 'event',
-        gamify: true,
         next: () => parked,
       });
       return { ...flushed, paused: true };
@@ -296,7 +292,7 @@ export class Tracker {
     return this.serial(async () => {
       const state = await this.getTrackingState();
       if (!state) return EMPTY_FLUSH;
-      return this.commit(state, { reason, gamify: true });
+      return this.commit(state, { reason });
     });
   }
 
@@ -329,7 +325,6 @@ export class Tracker {
     }
     return this.commit(prev, {
       reason: 'event',
-      gamify: true,
       extra,
       next: () => next,
       presentNow: mediaPlaying,
@@ -348,7 +343,6 @@ export class Tracker {
     }
     return this.commit(state, {
       reason: 'event',
-      gamify: true,
       creditCutoff: idleSince,
       retractAfter: idleSince,
       next: () => this.parkedState(now),
@@ -453,7 +447,7 @@ export class Tracker {
           retractedMs += this.debit(data, r.domain, r.start, r.end - r.start);
         plan.extra?.(data);
         // Gamification runs after time is committed (same transaction).
-        if (plan.gamify) unlocked = this.runPostFlush(data, now);
+        unlocked = this.runPostFlush(data, now);
       },
       { trackingState: next },
     );

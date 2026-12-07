@@ -226,6 +226,32 @@ describe('media keeps the user present', () => {
     expect((await store.loadTrackingState())?.lastPresenceAt).toBe(presence);
   });
 
+  it('an idle sync before any tracking state exists creates nothing', async () => {
+    const { store, tracker } = rig();
+    const res = await tracker.syncActive('youtube.com', 'idle', false);
+    expect(res).toMatchObject({ creditedMs: 0, paused: true });
+    expect(await store.loadTrackingState()).toBeNull();
+  });
+
+  it('media already playing when tracking starts begins a segment', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.handleIdleChanged('idle', 'youtube.com', true);
+    clock.advance(HEARTBEAT);
+    await tracker.heartbeat('idle', true);
+    expect((await today(store, clock))?.byDomain['youtube.com']?.ms).toBe(HEARTBEAT);
+  });
+
+  it('an ordinary heartbeat keeps earlier presence evidence unchanged', async () => {
+    const { clock, store, tracker } = rig();
+    await tracker.setActive('youtube.com');
+    clock.advance(HEARTBEAT);
+    await tracker.heartbeat('idle', true);
+    const presence = (await store.loadTrackingState())?.lastPresenceAt;
+    clock.advance(HEARTBEAT);
+    await tracker.heartbeat('active', false);
+    expect((await store.loadTrackingState())?.lastPresenceAt).toBe(presence);
+  });
+
   it('first activation with media records presence', async () => {
     const { store, tracker } = rig();
     await tracker.syncActive('youtube.com', 'idle', true);

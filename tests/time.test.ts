@@ -3,6 +3,7 @@ import {
   dayKey,
   dayDiff,
   dayStart,
+  earliestKnown,
   formatClock,
   formatDuration,
   nextDayStart,
@@ -125,5 +126,15 @@ describe('seeded randomness (stable roasts/challenges)', () => {
     const list = ['x', 'y', 'z'];
     expect(seededPick(list, 's1')).toBe(seededPick(list, 's1'));
     expect(list).toContain(seededPick(list, 'anything'));
+  });
+});
+
+describe('earliestKnown', () => {
+  it('treats 0 as unknown, never as the epoch', () => {
+    expect(earliestKnown(5, 9)).toBe(5);
+    expect(earliestKnown(9, 5)).toBe(5);
+    expect(earliestKnown(0, 9)).toBe(9);
+    expect(earliestKnown(9, 0)).toBe(9);
+    expect(earliestKnown(0, 0)).toBe(0);
   });
 });

@@ -80,6 +80,16 @@ export function splitAcrossDays(start: number, ms: number): DayPart[] {
   return out;
 }
 
+/**
+ * The earlier of two stored timestamps, where 0 means "unknown" — never
+ * "the epoch". Merging a known first visit with an unknown one keeps it.
+ */
+export function earliestKnown(a: number, b: number): number {
+  if (a <= 0) return b;
+  if (b <= 0) return a;
+  return Math.min(a, b);
+}
+
 /** "2h 34m" / "45m" / "<1m" — human-friendly duration formatting. */
 export function formatDuration(ms: number): string {
   if (ms <= 0) return '0m';

@@ -30,7 +30,7 @@ import {
   type TabahData,
   type TrackingState,
 } from './types';
-import { dayKey, prevDayKey } from './time';
+import { dayKey, earliestKnown, prevDayKey } from './time';
 import { isValidHostname } from './urls';
 import { sanitizeLimits } from './limits';
 
@@ -117,13 +117,6 @@ function bool(v: unknown, fallback: boolean): boolean {
 }
 
 /** Validate + repair a DayStats record. Returns null when unusable. */
-/** The earlier of two timestamps where 0 means "unknown", never "the epoch". */
-function earliestKnown(a: number, b: number): number {
-  if (a <= 0) return b;
-  if (b <= 0) return a;
-  return Math.min(a, b);
-}
-
 export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   if (!isRecord(raw)) return null;
   const byDomain: Record<string, DayStats['byDomain'][string]> = {};

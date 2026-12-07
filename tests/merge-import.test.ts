@@ -45,4 +45,15 @@ describe('merge import keeps day totals consistent', () => {
     expect(local.days['2026-06-14']?.totalMs).toBe(2 * MS.hour);
     expect(local.days['2026-06-14']?.visitCount).toBe(3);
   });
+
+  it('an unknown imported first visit never erases a known one', () => {
+    const local: TabahData = defaultData(1);
+    local.days['2026-06-14'] = day('2026-06-14', { 'a.com': [MS.hour, 2] });
+    local.days['2026-06-14'].byDomain['a.com']!.firstVisit = 5_000;
+    const remote: TabahData = defaultData(1);
+    remote.days['2026-06-14'] = day('2026-06-14', { 'a.com': [MS.hour, 2] });
+    remote.days['2026-06-14'].byDomain['a.com']!.firstVisit = 0; // unknown
+    applyImport(local, buildExportBundle(remote), 'merge');
+    expect(local.days['2026-06-14']?.byDomain['a.com']?.firstVisit).toBe(5_000);
+  });
 });

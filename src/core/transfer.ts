@@ -9,7 +9,7 @@
 
 import type { ExportBundle, ImportMode, ImportPreview, TabahData } from './types';
 import { migrateData, sanitizeDay } from './storage';
-import { dayStart } from './time';
+import { dayStart, earliestKnown } from './time';
 
 /** 5 MB — far beyond any real export. Exported so the UI can reject before reading. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -176,8 +176,7 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
       }
       cur.ms = Math.max(cur.ms, site.ms);
       cur.visits = Math.max(cur.visits, site.visits);
-      cur.firstVisit =
-        cur.firstVisit > 0 ? Math.min(cur.firstVisit, site.firstVisit) : site.firstVisit;
+      cur.firstVisit = earliestKnown(cur.firstVisit, site.firstVisit);
       cur.lastVisit = Math.max(cur.lastVisit, site.lastVisit);
     }
     // Per-site values merge by max, so the day total must be at least the sum

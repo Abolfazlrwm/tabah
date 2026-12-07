@@ -80,6 +80,38 @@ export function splitAcrossDays(start: number, ms: number): DayPart[] {
   return out;
 }
 
+/** One local hour's share of a span: `[start, start + ms)`, all inside `hour`. */
+export interface HourPart {
+  hour: number;
+  start: number;
+  ms: number;
+}
+
+/** Start of the local hour after the one containing `ms` (DST-aware). */
+export function nextHourStart(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime();
+}
+
+/**
+ * Split a span at local hour boundaries. On a DST fall-back day the repeated
+ * hour is one bucket and may hold up to two hours; on a spring-forward day
+ * the skipped hour simply never appears.
+ */
+export function splitAcrossHours(start: number, ms: number): HourPart[] {
+  if (ms <= 0) return [];
+  const out: HourPart[] = [];
+  let cursor = start;
+  let remaining = ms;
+  while (remaining > 0) {
+    const inThisHour = Math.min(remaining, nextHourStart(cursor) - cursor);
+    out.push({ hour: new Date(cursor).getHours(), start: cursor, ms: inThisHour });
+    remaining -= inThisHour;
+    cursor += inThisHour;
+  }
+  return out;
+}
+
 /**
  * The earlier of two stored timestamps, where 0 means "unknown" — never
  * "the epoch". Merging a known first visit with an unknown one keeps it.

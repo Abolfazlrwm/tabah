@@ -174,7 +174,12 @@ export function applyImport(data: TabahData, bundle: ExportBundle, mode: ImportM
         existing.byDomain[domain] = site;
         continue;
       }
-      cur.ms = Math.max(cur.ms, site.ms);
+      // Time merges by max; the hours must describe the side whose time is kept.
+      if (site.ms > cur.ms) {
+        cur.ms = site.ms;
+        if (site.hours) cur.hours = site.hours;
+        else delete cur.hours;
+      }
       cur.visits = Math.max(cur.visits, site.visits);
       cur.firstVisit = earliestKnown(cur.firstVisit, site.firstVisit);
       cur.lastVisit = Math.max(cur.lastVisit, site.lastVisit);

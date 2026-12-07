@@ -116,6 +116,33 @@ function bool(v: unknown, fallback: boolean): boolean {
   return typeof v === 'boolean' ? v : fallback;
 }
 
+/** A local hour holds at most two real hours (the repeated DST fall-back hour). */
+const MAX_HOUR_MS = 2 * 3_600_000;
+const HOUR_KEY = /^(?:1?\d|2[0-3])$/;
+
+/**
+ * Defensive read of a site's hour buckets. Only "0"–"23" keys with positive
+ * time survive, and buckets that add up to more than the site's own time
+ * are dropped as a whole: they cannot describe it.
+ */
+function sanitizeHours(raw: unknown, siteMs: number): Record<string, number> | undefined {
+  if (!isRecord(raw) || Array.isArray(raw)) return undefined;
+  const hours: Record<string, number> = {};
+  let sum = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!HOUR_KEY.test(key)) continue;
+    const ms = num(value, 0, 0, MAX_HOUR_MS);
+    if (ms <= 0) continue;
+    hours[key] = ms;
+    sum += ms;
+  }
+  return sum > 0 && sum <= siteMs ? hours : undefined;
+}
+
+function sumValues(record: Record<string, number>): number {
+  return Object.values(record).reduce((sum, value) => sum + value, 0);
+}
+
 /** Validate + repair a DayStats record. Returns null when unusable. */
 export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   if (!isRecord(raw)) return null;
@@ -126,13 +153,15 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
     // hosts…) — a stricter check here used to drop recorded time on reload.
     const domain = key.toLowerCase();
     if (!isRecord(stats) || !isValidHostname(domain)) continue;
-    const entry = {
+    const entry: DayStats['byDomain'][string] = {
       domain,
       ms: num(stats.ms, 0, 0, MAX_DAY_MS),
       visits: num(stats.visits, 0, 0, 100_000),
       firstVisit: num(stats.firstVisit, 0),
       lastVisit: num(stats.lastVisit, 0),
     };
+    const hours = sanitizeHours(stats.hours, entry.ms);
+    if (hours) entry.hours = hours;
     const existing = byDomain[domain];
     if (existing) {
       // Case variants of one host (hand-edited / foreign files) merge.
@@ -140,6 +169,12 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
       existing.visits += entry.visits;
       existing.firstVisit = earliestKnown(existing.firstVisit, entry.firstVisit);
       existing.lastVisit = Math.max(existing.lastVisit, entry.lastVisit);
+      for (const [hour, ms] of Object.entries(entry.hours ?? {})) {
+        existing.hours ??= {};
+        existing.hours[hour] = Math.min(MAX_HOUR_MS, (existing.hours[hour] ?? 0) + ms);
+      }
+      // The merged time is capped; hours that outgrow it cannot describe it.
+      if (existing.hours && sumValues(existing.hours) > existing.ms) delete existing.hours;
     } else {
       byDomain[domain] = entry;
     }

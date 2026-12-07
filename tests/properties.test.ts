@@ -29,6 +29,7 @@ import {
   seededPick,
   seededRandom,
   splitAcrossDays,
+  splitAcrossHours,
   weekStart,
 } from '../src/core/time';
 import {
@@ -167,6 +168,27 @@ describe('time properties', () => {
           for (let i = 1; i < parts.length; i++) {
             expect(dayDiff(parts[i - 1]!.day, parts[i]!.day)).toBe(1);
           }
+        }
+      )
+    );
+  });
+
+  it('splitAcrossHours conserves every millisecond, in contiguous local hours', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 2 ** 41 }),
+        fc.integer({ min: 1, max: 3 * MS.day }),
+        (start, ms) => {
+          const parts = splitAcrossHours(start, ms);
+          expect(parts.reduce((s, p) => s + p.ms, 0)).toBe(ms);
+          expect(parts[0]!.start).toBe(start);
+          parts.forEach((p, i) => {
+            expect(p.ms).toBeGreaterThan(0);
+            // One local hour is at most two real hours (the repeated DST hour).
+            expect(p.ms).toBeLessThanOrEqual(2 * MS.hour);
+            expect(p.hour).toBe(new Date(p.start).getHours());
+            if (i > 0) expect(p.start).toBe(parts[i - 1]!.start + parts[i - 1]!.ms);
+          });
         }
       )
     );
@@ -552,6 +574,14 @@ describe('storage sanitizer properties', () => {
         visits: fc.integer({ min: -3, max: 50 }),
         firstVisit: fc.oneof(fc.constant(0), ARB_MS),
         lastVisit: fc.oneof(fc.constant(0), ARB_MS),
+        hours: fc.option(
+          fc.dictionary(
+            fc.constantFrom('0', '9', '23', '24', '07', '-1', 'x'),
+            fc.integer({ min: -MS.hour, max: 3 * MS.hour }),
+            { maxKeys: 6 },
+          ),
+          { nil: undefined },
+        ),
       }),
       { maxKeys: 5 },
     ),
@@ -571,6 +601,16 @@ describe('storage sanitizer properties', () => {
           expect(site.ms).toBeGreaterThanOrEqual(0);
           expect(site.visits).toBeGreaterThanOrEqual(0);
           expect(site.domain).toBe(site.domain.toLowerCase());
+          // Hour buckets can never claim more time than the site has.
+          const hours = Object.entries(site.hours ?? {});
+          expect(hours.reduce((sum, [, ms]) => sum + ms, 0)).toBeLessThanOrEqual(site.ms);
+          for (const [hour, ms] of hours) {
+            expect(String(Number(hour))).toBe(hour);
+            expect(Number(hour)).toBeGreaterThanOrEqual(0);
+            expect(Number(hour)).toBeLessThanOrEqual(23);
+            expect(ms).toBeGreaterThan(0);
+            expect(ms).toBeLessThanOrEqual(2 * MS.hour);
+          }
         }
       }),
     );

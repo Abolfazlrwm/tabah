@@ -24,7 +24,15 @@ import {
 } from '../src/background/tracker';
 import { TabahStore } from '../src/core/storage';
 import { aggregateRange, trailingDayKeys } from '../src/core/aggregations';
-import { dayKey, dayStart, nextDayKey, prevDayKey, splitAcrossDays, MS } from '../src/core/time';
+import {
+  dayKey,
+  dayStart,
+  nextDayKey,
+  prevDayKey,
+  splitAcrossDays,
+  splitAcrossHours,
+  MS,
+} from '../src/core/time';
 import { FakeClock, FakeStorage, localTime } from './helpers';
 
 // vi.stubEnv is the typed, vitest-native way to flip the timezone at runtime
@@ -141,6 +149,37 @@ describe('day math across DST transitions (America/New_York)', () => {
     expect(parts.reduce((sum, part) => sum + part.ms, 0)).toBe(span);
     const fallBack = parts.find((part) => part.day === '2026-11-01');
     expect(fallBack?.ms).toBe(25 * MS.hour);
+  });
+
+  it('splitAcrossHours books the repeated fall-back hour as one two-hour bucket', () => {
+    const start = localTime(2026, 11, 1, 0, 30);
+    const parts = splitAcrossHours(start, 3 * MS.hour); // 00:30 → 02:30 local
+    expect(parts.map((part) => [part.hour, part.ms])).toEqual([
+      [0, 30 * MS.minute],
+      [1, 2 * MS.hour],
+      [2, 30 * MS.minute],
+    ]);
+  });
+
+  it('splitAcrossHours skips the missing spring-forward hour', () => {
+    const start = localTime(2026, 3, 8, 1, 30);
+    const parts = splitAcrossHours(start, MS.hour); // 01:30 → 03:30 local
+    expect(parts.map((part) => [part.hour, part.ms])).toEqual([
+      [1, 30 * MS.minute],
+      [3, 30 * MS.minute],
+    ]);
+  });
+
+  it("the tracker keeps a site's hours equal to its time through the fall-back hour", async () => {
+    const { clock, store, tracker } = mk(localTime(2026, 11, 1, 0, 30));
+    await tracker.setActive('docs.example.com');
+    for (let i = 0; i < 360; i++) {
+      clock.advance(30 * MS.second);
+      await tracker.flush('alarm');
+    }
+    const site = (await store.load()).days['2026-11-01']?.byDomain['docs.example.com'];
+    expect(site?.ms).toBe(3 * MS.hour);
+    expect(site?.hours).toEqual({ '0': 30 * MS.minute, '1': 2 * MS.hour, '2': 30 * MS.minute });
   });
 
   it('a nonexistent local time (skipped hour) still maps to its own day', () => {

@@ -45,10 +45,10 @@
  * keeps the state machine 100% unit-testable.
  */
 
-import type { TabahData, TrackingState } from '../core/types';
+import type { DomainStats, TabahData, TrackingState } from '../core/types';
 import type { TabahStore } from '../core/storage';
 import { isExcluded } from '../core/urls';
-import { splitAcrossDays, dayKey, prevDayKey, type DayPart } from '../core/time';
+import { splitAcrossDays, splitAcrossHours, dayKey, prevDayKey, type DayPart } from '../core/time';
 
 /** Maximum wall-clock time a single segment may credit (sleep/hibernation guard). */
 export const SEGMENT_CAP_MS = 120_000;
@@ -503,6 +503,7 @@ export class Tracker {
     }
     site.ms += part.ms;
     site.lastVisit = Math.max(site.lastVisit, lastMoment);
+    addHours(site, part.start, part.ms);
   }
 
   /** Take back `ms` of time booked to `domain` from `start`. Returns ms removed. */
@@ -515,6 +516,7 @@ export class Tracker {
       const take = Math.min(part.ms, site.ms, d.totalMs);
       site.ms -= take;
       d.totalMs -= take;
+      removeHours(site, part.start, take);
       removed += take;
     }
     return removed;
@@ -556,6 +558,30 @@ export class Tracker {
   private runPostFlush(data: TabahData, now: number): string[] {
     return this.postFlushHook ? this.postFlushHook(data, now) : [];
   }
+}
+
+/** Book `[start, start + ms)` into the site's local-hour buckets. */
+function addHours(site: DomainStats, start: number, ms: number): void {
+  for (const part of splitAcrossHours(start, ms)) {
+    site.hours ??= {};
+    const key = String(part.hour);
+    site.hours[key] = (site.hours[key] ?? 0) + part.ms;
+  }
+}
+
+/**
+ * Take `[start, start + ms)` back out of the hour buckets. Never below zero:
+ * time booked before hourly accounting existed has no buckets to shrink.
+ */
+function removeHours(site: DomainStats, start: number, ms: number): void {
+  if (!site.hours) return;
+  for (const part of splitAcrossHours(start, ms)) {
+    const key = String(part.hour);
+    const left = (site.hours[key] ?? 0) - part.ms;
+    if (left > 0) site.hours[key] = left;
+    else delete site.hours[key];
+  }
+  if (Object.keys(site.hours).length === 0) delete site.hours;
 }
 
 /** Day-key helper: does `day` continue a streak from `lastActiveDay`? */

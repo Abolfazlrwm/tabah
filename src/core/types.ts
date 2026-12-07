@@ -50,6 +50,12 @@ export interface DomainStats {
   firstVisit: number;
   /** Epoch ms of the most recent activation/flush that day. */
   lastVisit: number;
+  /**
+   * Active ms per local hour of the day ("0"–"23"); only hours with time.
+   * Kept per site so erasing a site erases its hours too. Absent on days
+   * recorded before v1.12, which have no hourly data.
+   */
+  hours?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------

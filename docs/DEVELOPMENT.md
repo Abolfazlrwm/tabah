@@ -40,7 +40,8 @@ Then load it:
 | `npm run test:watch` | Vitest watch mode |
 | `npm run test:coverage` | Coverage run (v8 provider, scoped to `src/`) |
 | `npm run smoke` / `a11y` / `e2e` | Real-browser checks on the built `dist/` (run `npm run build` first). `PW_CHANNEL=msedge` uses an installed Chromium-based browser where Playwright's download is unavailable |
-| `npm run verify` | Validate `dist/`: manifest ↔ assets ↔ self-contained service worker |
+| `npm run screenshots` | Regenerate every product image from the built `dist/` in English and Persian: README screenshots, landing assets, Web Store frames and the social preview |
+| `npm run verify` | Validate `dist/`: manifest ↔ assets ↔ self-contained service worker, localized manifest messages |
 | `npm run zip` | Package `dist/` into `release/tabah-v<version>.zip` |
 
 ## Text and translations
@@ -64,7 +65,7 @@ cd dist && python3 -m http.server 4173
 # open http://localhost:4173/src/dashboard/index.html
 ```
 
-This is how the live demo (GitHub Pages) and the screenshots are produced. The extension itself never generates fake usage data — the fixture lives only in the preview path.
+This is how the live demo (GitHub Pages) works, and what `npm run screenshots` captures. The extension itself never generates fake usage data — the fixture lives only in the preview path.
 
 ## Testing
 

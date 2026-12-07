@@ -87,15 +87,16 @@ Manifest V3 · متن‌باز (MIT) · github.com/Abolfazlrwm/tabah
 
 ## 4. Screenshots (1280×800 — the store's required size)
 
-Ready-made, brand-consistent, generated from the real UI:
+Generated from the real build by `npm run screenshots` (preview mode, sample data), so they always match the shipped UI:
 
 | File | Shows |
 | --- | --- |
 | `landing/assets/store/shot-popup.png` | popup report card |
 | `landing/assets/store/shot-dashboard.png` | full dashboard, day at a glance |
 | `landing/assets/store/shot-achievements.png` | achievements panel |
+| `landing/assets/store/shot-persian.png` | the dashboard in Persian, right to left |
 
-Upload all three (the store accepts up to 5; these three cover the core loop).
+Upload all four (the store accepts up to 5). The Persian listing uses its own set with Persian captions: `landing/assets/store/fa/shot-dashboard.png`, `landing/assets/store/fa/shot-popup.png`, `landing/assets/store/fa/shot-achievements.png`.
 The 128×128 listing icon is `icons/icon128.png` from the same ZIP.
 
 ## 5. Privacy tab answers (the part reviewers actually check)

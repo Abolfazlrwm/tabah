@@ -23,7 +23,8 @@
     "budget": "node scripts/budget.mjs",
     "smoke": "node scripts/smoke.mjs",
     "a11y": "node scripts/a11y.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.1",

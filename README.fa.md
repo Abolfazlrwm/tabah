@@ -18,7 +18,7 @@ TABAH! زمانی را که روی هر سایت می‌گذرانید می‌ش
 
 | پنجره‌ی کوچک | داشبورد |
 | --- | --- |
-| ![Popup](docs/screenshots/popup.png) | ![Overview](docs/screenshots/dashboard-overview.png) |
+| ![پنجره‌ی کوچک](docs/screenshots/fa/popup.png) | ![داشبورد](docs/screenshots/fa/dashboard-overview.png) |
 
 تصویرها با داده‌ی نمونه‌ی دمو گرفته شده‌اند. افزونه‌ی نصب‌شده فقط مرور خود شما را نشان می‌دهد.
 

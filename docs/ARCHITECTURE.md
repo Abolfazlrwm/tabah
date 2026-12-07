@@ -149,7 +149,7 @@ XP comes from challenges, streaks, achievements and a daily first-activity bonus
 `isExtensionContext()` gates every `chrome.*` call. Outside an extension context (any static web server) the app boots with a deterministic sample-data fixture and a clear "preview mode" label. This single mechanism powers:
 
 - the live demo on GitHub Pages (`abolfazlrwm.github.io/tabah`),
-- all product screenshots in `docs/screenshots/`.
+- every product image — README screenshots, landing assets, Web Store frames and the social preview — regenerated in English and Persian by `npm run screenshots`.
 
 The product itself never generates fake usage data; the fixture lives only in the preview path (`src/store/demoData.ts`), loaded as a separate chunk on first use — the installed extension never downloads it.
 

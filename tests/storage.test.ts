@@ -52,11 +52,43 @@ describe('validation & repair', () => {
       '2026-01-01',
     );
     expect(day).not.toBeNull();
-    expect(day?.totalMs).toBe(0); // negative clamped to 0
+    // Negative clamped to 0, then raised to the time of its own sites.
+    expect(day?.totalMs).toBe(1000);
     expect(day?.visitCount).toBe(0);
     expect(Object.keys(day?.byDomain ?? {}).sort()).toEqual(['evil.com', 'good.com']);
     expect(day?.byDomain['evil.com']?.ms).toBe(0);
     expect(day?.byDomain['evil.com']?.visits).toBe(0);
+  });
+
+  it('sanitizeDay never lets a day total less than its own sites', () => {
+    const day = sanitizeDay(
+      {
+        totalMs: 1000,
+        visitCount: 3,
+        byDomain: {
+          'a.com': { ms: 30 * MS.minute, visits: 2, firstVisit: 1, lastVisit: 2 },
+          'b.com': { ms: 10 * MS.minute, visits: 1, firstVisit: 1, lastVisit: 2 },
+        },
+      },
+      '2026-01-01',
+    );
+    expect(day?.totalMs).toBe(40 * MS.minute);
+    // A larger total is kept: it can hold time from entries that were dropped.
+    expect(sanitizeDay({ totalMs: MS.hour, byDomain: { 'a.com': { ms: MS.minute } } }, '2026-01-01')?.totalMs).toBe(MS.hour);
+  });
+
+  it('merging case variants keeps the earliest KNOWN first visit (0 is unknown)', () => {
+    const day = sanitizeDay(
+      {
+        totalMs: 2000,
+        byDomain: {
+          'Example.com': { ms: 1000, firstVisit: 0, lastVisit: 0 },
+          'example.com': { ms: 1000, firstVisit: 5000, lastVisit: 9000 },
+        },
+      },
+      '2026-01-01',
+    );
+    expect(day?.byDomain['example.com']).toMatchObject({ ms: 2000, firstVisit: 5000, lastVisit: 9000 });
   });
 
   it('sanitizeDay caps impossible day totals (>25h, the longest DST day)', () => {

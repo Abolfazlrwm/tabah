@@ -117,6 +117,13 @@ function bool(v: unknown, fallback: boolean): boolean {
 }
 
 /** Validate + repair a DayStats record. Returns null when unusable. */
+/** The earlier of two timestamps where 0 means "unknown", never "the epoch". */
+function earliestKnown(a: number, b: number): number {
+  if (a <= 0) return b;
+  if (b <= 0) return a;
+  return Math.min(a, b);
+}
+
 export function sanitizeDay(raw: unknown, date: string): DayStats | null {
   if (!isRecord(raw)) return null;
   const byDomain: Record<string, DayStats['byDomain'][string]> = {};
@@ -138,13 +145,17 @@ export function sanitizeDay(raw: unknown, date: string): DayStats | null {
       // Case variants of one host (hand-edited / foreign files) merge.
       existing.ms = Math.min(MAX_DAY_MS, existing.ms + entry.ms);
       existing.visits += entry.visits;
-      existing.firstVisit = Math.min(existing.firstVisit, entry.firstVisit);
+      existing.firstVisit = earliestKnown(existing.firstVisit, entry.firstVisit);
       existing.lastVisit = Math.max(existing.lastVisit, entry.lastVisit);
     } else {
       byDomain[domain] = entry;
     }
   }
-  const totalMs = num(raw.totalMs, 0, 0, MAX_DAY_MS);
+  // A day can never total less than its own sites. The tracker keeps the two
+  // equal; a hand-edited or foreign file that does not would show shares
+  // above 100% and a zero total next to sites with time.
+  const sitesMs = Object.values(byDomain).reduce((sum, site) => sum + site.ms, 0);
+  const totalMs = Math.min(MAX_DAY_MS, Math.max(num(raw.totalMs, 0, 0, MAX_DAY_MS), sitesMs));
   return {
     date,
     totalMs,

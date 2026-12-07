@@ -14,19 +14,15 @@
  */
 
 import type { TabahData } from '../types';
-import { dayKey, prevDayKey, MS } from '../time';
+import { dayKey, prevDayKey } from '../time';
 import { evaluateAchievements, ACHIEVEMENT_MAP } from './achievements';
-import {
-  CHALLENGE_MAP,
-  CHALLENGE_XP,
-  generateDailyChallenges,
-  isLateInDay,
-  type ChallengeDef,
-} from './challenges';
+import { CHALLENGE_MAP, CHALLENGE_XP, generateDailyChallenges, isLateInDay } from './challenges';
 import { awardXp } from './xp';
-import { MIN_TRACKED_DAY_MS } from '../../background/tracker';
 
 export const DAILY_BONUS_XP = 10;
+
+/** Streaks and "tracked day" counters need at least this much time. */
+export const MIN_TRACKED_DAY_MS = 60_000;
 
 export interface GamificationResult {
   unlockedAchievements: string[];
@@ -142,15 +138,3 @@ export function runGamification(data: TabahData, now: number): GamificationResul
     xpGained: data.profile.xp - before,
   };
 }
-
-/** Challenge title with the real target filled in. */
-export function challengeDisplay(
-  def: ChallengeDef,
-  target: number,
-  formatMs: (ms: number) => string,
-): string {
-  const value = def.unit === 'ms' ? formatMs(target) : String(target);
-  return def.title.replace('{target}', value);
-}
-
-export { MS };

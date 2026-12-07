@@ -47,34 +47,46 @@ export default defineConfig({
       reportsDirectory: 'coverage',
       // Trip-wires, not vanity numbers: every engine file is pinned at (or just
       // under) its measured floor, so ANY drop in core coverage fails CI.
-      // Re-measured for Vitest 5, whose v8 coverage is remapped through the
-      // AST and counts more branches (`??`, default parameters, optional
-      // chains) than Vitest 2 did — so some branch floors read lower than in
-      // ≤1.9.0 with the same tests; they are not comparable across versions. Every roast template is rendered by
-      // tests/roast-templates.test.ts, hence functions: 100 there.
+      // Measured with Vitest 5, whose v8 coverage is remapped through the AST
+      // and counts more branches (`??`, default parameters, optional chains)
+      // than Vitest 2 did, so floors are not comparable with ≤1.9.0.
+      // tests/roast-templates.test.ts renders EVERY roast template in both
+      // languages, hence functions: 100 on the pools.
       // Ungated BY DESIGN, because they are covered by other gates:
       //   - src/popup/**, src/dashboard/**, src/store/**  → real-browser smoke
-      //     test + axe-core a11y audit run the actual UI in Chromium
+      //     test + axe-core a11y audit run the actual UI in Chromium, in
+      //     English and in Persian
       //   - src/background/index.ts (SW shell, chrome.* I/O) → smoke test again
       thresholds: {
         'src/core/time.ts': { lines: 100, branches: 88 },
         'src/core/aggregations.ts': { lines: 100, branches: 77 },
         'src/core/types.ts': { lines: 100, branches: 100 },
         'src/core/storage.ts': { lines: 95, branches: 93, functions: 84 },
-        'src/core/transfer.ts': { lines: 97, branches: 77 },
+        'src/core/transfer.ts': { lines: 98, branches: 88 },
         'src/core/urls.ts': { lines: 100, branches: 96, functions: 100 },
-        'src/core/roast/engine.ts': { lines: 100, branches: 97, functions: 100 },
+        'src/core/roast/engine.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/core/roast/pools.en.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/core/roast/pools.fa.ts': { lines: 100, functions: 100 },
+        'src/core/roast/achievementLines.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/gamification/xp.ts': { lines: 100, branches: 83 },
         'src/core/gamification/achievements.ts': { lines: 86, branches: 77, functions: 95 },
         'src/core/gamification/challenges.ts': { lines: 88, branches: 86, functions: 93 },
-        'src/core/gamification/engine.ts': { lines: 100, branches: 86 },
-        'src/core/mascot/state.ts': { lines: 86, branches: 84 },
+        'src/core/gamification/engine.ts': { lines: 100, branches: 97 },
+        'src/core/gamification/achievementText.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/core/gamification/challengeText.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/core/mascot/state.ts': { lines: 100, branches: 90 },
         'src/background/tracker.ts': { lines: 100, branches: 100, functions: 100 },
         'src/background/messages.ts': { lines: 100, branches: 100 },
         'src/core/privacy.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/limits.ts': { lines: 100, branches: 95, functions: 100 },
         'src/core/badge.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/siteNames.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/background/workerText.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/i18n/index.ts': { lines: 100, branches: 94, functions: 100 },
+        'src/i18n/units.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/i18n/format.ts': { lines: 100, branches: 97, functions: 100 },
+        'src/i18n/load.ts': { lines: 100, functions: 100 },
+        'src/i18n/react.tsx': { lines: 100, branches: 100, functions: 100 },
       },
     },
   },

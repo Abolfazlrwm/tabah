@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applyImport, buildExportBundle, buildImportPreview, exportFilename } from '../src/core/transfer';
+import {
+  applyImport,
+  buildExportBundle,
+  buildImportPreview,
+  exportFilename,
+  MAX_IMPORT_BYTES,
+  sanitizeExportBundle,
+} from '../src/core/transfer';
 import { defaultData } from '../src/core/storage';
 import { SCHEMA_VERSION, type TabahData } from '../src/core/types';
 import { MS, dayKey } from '../src/core/time';
@@ -129,5 +136,46 @@ describe('applyImport', () => {
     expect(local.profile.streak.current).toBe(5);
     expect(local.profile.streak.best).toBe(9);
     expect(local.profile.streak.lastActiveDay).toBe(dayKey(NOW)); // more recent wins
+  });
+});
+
+describe('import rejections carry a code the UI can translate', () => {
+  const validDay = { date: '2026-06-14', totalMs: MS.hour, visitCount: 3, byDomain: {} };
+
+  it.each([
+    ['tooLarge', 'x'.repeat(MAX_IMPORT_BYTES + 1), undefined],
+    ['notJson', '{nope', undefined],
+    ['badStructure', '42', undefined],
+    ['badStructure', 'null', undefined],
+    ['notTabah', JSON.stringify({ app: 'other-tool', days: {} }), undefined],
+    ['noDays', JSON.stringify({ app: 'tabah', version: 1 }), undefined],
+    ['badDayKey', JSON.stringify({ app: 'tabah', days: { today: validDay } }), 'today'],
+    ['badDay', JSON.stringify({ app: 'tabah', days: { '2026-06-14': { totalMs: 0 } } }), '2026-06-14'],
+  ])('%s', (code, raw, detail) => {
+    const preview = buildImportPreview(raw);
+    expect(preview.valid).toBe(false);
+    expect(preview.errorCode).toBe(code);
+    expect(preview.errorDetail).toBe(detail);
+    expect(preview.error?.length).toBeGreaterThan(5);
+  });
+
+  it('a corrupted profile is repaired on the way in, never a reason to reject', () => {
+    const raw = JSON.stringify({
+      app: 'tabah',
+      version: 1,
+      days: { '2026-06-14': validDay },
+      profile: 'garbage',
+      settings: { excludedSites: 'not-a-list' },
+    });
+    expect(buildImportPreview(raw)).toMatchObject({ valid: true, dayCount: 1 });
+    const bundle = sanitizeExportBundle(JSON.parse(raw));
+    expect(bundle?.profile.xp).toBe(0);
+    expect(bundle?.settings.excludedSites).toEqual([]);
+  });
+
+  it('the apply path refuses anything that is not a TABAH! export', () => {
+    expect(sanitizeExportBundle('text')).toBeNull();
+    expect(sanitizeExportBundle(null)).toBeNull();
+    expect(sanitizeExportBundle({ app: 'other-tool' })).toBeNull();
   });
 });

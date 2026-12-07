@@ -113,6 +113,8 @@ export interface Settings {
   countMedia: boolean;
   /** Daily budgets in minutes, keyed by site pattern (same matching as exclusions). */
   siteLimits: Record<string, number>;
+  /** UI language; `auto` follows the browser. */
+  language: 'auto' | 'en' | 'fa';
 }
 
 export interface TrackingState {
@@ -207,8 +209,8 @@ export interface AchievementContext {
 
 export interface AchievementDef {
   id: string;
+  /** English name; also what the service worker's notifications fall back to. */
   name: string;
-  description: string;
   /** Emoji-ish icon rendered in the badge (kept as text for i18n-friendly art). */
   icon: string;
   xp: number;
@@ -232,9 +234,16 @@ export interface ExportBundle {
 
 export type ImportMode = 'replace' | 'merge';
 
+export type ImportErrorCode =
+  'tooLarge' | 'notJson' | 'badStructure' | 'notTabah' | 'noDays' | 'badDayKey' | 'badDay';
+
 export interface ImportPreview {
   valid: boolean;
+  /** English description (logs, tests). Show `errorCode` to users instead. */
   error?: string;
+  errorCode?: ImportErrorCode;
+  /** Offending value for codes that have one (a day key). */
+  errorDetail?: string;
   dayCount: number;
   daySpan: { from: string; to: string } | null;
   totalMs: number;

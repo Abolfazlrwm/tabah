@@ -16,6 +16,7 @@ const BUDGETS = [
   { pattern: /^popup-.*\.js$/, maxKB: 8, note: 'popup entry — must stay tiny, zero charts' },
   { pattern: /^global-.*\.js$/, maxKB: 75, note: 'shared react/zustand/lucide chunk' },
   { pattern: /^dashboard-.*\.js$/, maxKB: 140, note: 'dashboard app + recharts' },
+  { pattern: /^pack-fa-.*\.js$/, maxKB: 12, note: 'Persian text pack — loaded only in Persian sessions' },
   { pattern: /^background\.js$/, path: 'dist/background.js', maxKB: 12, note: 'self-contained MV3 service worker' },
 ];
 const TOTAL_BUDGET_KB = 250;

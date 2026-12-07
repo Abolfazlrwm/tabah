@@ -70,8 +70,10 @@ export default {
         sky: { 400: '#8ab0cc', 500: '#6a8ea8' },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['Inter', 'system-ui', 'sans-serif'],
+        // Vazirmatn covers only Arabic-script code points (see global.css), so
+        // listing it first styles Persian without touching Latin text.
+        sans: ['Vazirmatn', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['Vazirmatn', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       fontSize: {

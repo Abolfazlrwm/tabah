@@ -56,6 +56,7 @@ export function defaultSettings(): Settings {
     showBadge: true,
     countMedia: true,
     siteLimits: {},
+    language: 'auto',
   };
 }
 
@@ -170,6 +171,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     showBadge: bool(raw.showBadge, d.showBadge),
     countMedia: bool(raw.countMedia, d.countMedia),
     siteLimits: sanitizeLimits(raw.siteLimits),
+    language: raw.language === 'en' || raw.language === 'fa' ? raw.language : d.language,
   };
 }
 
@@ -251,10 +253,6 @@ export function validateData(raw: unknown): TabahData | null {
 
 type Migration = (data: TabahData) => TabahData;
 
-/**
- * Ordered migration table. Each entry upgrades data from `version` to
- * `version + 1`. Add future migrations here — never mutate old entries.
- */
 /**
  * Ordered migration table. Each entry upgrades data from `version` to
  * `version + 1`. Add future migrations here — never mutate old entries.

@@ -5,18 +5,18 @@
 import { useMemo } from 'react';
 import { BarChart3, CheckCircle2, Circle, Flame, Sparkles, Target } from 'lucide-react';
 import { useAppStore, roastContext } from '../../store/useAppStore';
-import { Card, Chip, ProgressBar, SectionTitle } from '../../components/ui';
+import { Card, Chip, Duration, ProgressBar, SectionTitle } from '../../components/ui';
 import { WeekdayAverageChart } from '../../components/charts';
-import { formatDuration, MS } from '../../core/time';
+import { MS } from '../../core/time';
+import { formatNumber, formatPercent, t, tp } from '../../i18n';
+import { formatDate, formatDuration } from '../../i18n/format';
+import { CHALLENGE_XP } from '../../core/gamification/challenges';
 import { domainDisplayName } from '../../core/urls';
-import { weeklyRoast, type RoastContext } from '../../core/roast/engine';
+import { weeklyRoast } from '../../core/roast/engine';
 
 export function InsightsTab() {
   const snap = useAppStore();
-  const ctx = useMemo(
-    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
-    [snap],
-  );
+  const ctx = useMemo(() => roastContext(snap), [snap]);
   const roast = useMemo(() => weeklyRoast(ctx), [ctx]);
 
   const topWeek = snap.last7.domains[0] ?? null;
@@ -34,33 +34,30 @@ export function InsightsTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-head font-semibold tracking-tight">Insights</h1>
-        <p className="text-2xs text-muted mt-0.5">
-          Every number here comes straight from your own tracking history.
-        </p>
+        <h1 className="text-head font-semibold tracking-tight">{t('insights.title')}</h1>
+        <p className="text-2xs text-muted mt-0.5">{t('insights.subtitle')}</p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Weekly roast */}
         <Card glass>
-          <SectionTitle title="🔥 Weekly roast" hint="Last 7 days, judged fairly" />
+          <SectionTitle title={t('insights.weeklyRoast')} hint={t('insights.weeklyRoastHint')} />
           <p className="text-body leading-relaxed">{roast.text}</p>
         </Card>
 
         {/* Streak card */}
         <Card>
-          <SectionTitle title="Your streak" hint="Days with at least a minute of honest tracking" />
+          <SectionTitle title={t('insights.streak')} hint={t('insights.streakHint')} />
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-card bg-primary/15 text-primary-soft">
               <Flame size={30} />
             </div>
             <div>
               <div className="text-title font-extrabold tabular-nums">
-                {snap.profile.streak.current} days
+                {tp('insights.days', snap.profile.streak.current)}
               </div>
               <div className="text-2xs text-muted">
-                personal best: {snap.profile.streak.best} · {activeDays} active day
-                {activeDays === 1 ? '' : 's'} in the last 30
+                {tp('insights.best', activeDays, { best: snap.profile.streak.best })}
               </div>
             </div>
           </div>
@@ -68,61 +65,63 @@ export function InsightsTab() {
             {snap.history14.slice(7).map((d) => (
               <div
                 key={d.date}
-                title={`${d.date}: ${formatDuration(d.totalMs)}`}
+                title={t('popup.dayTitle', {
+                  date: formatDate(d.date, { weekday: 'long', month: 'short', day: 'numeric' }),
+                  time: formatDuration(d.totalMs),
+                })}
                 className={`h-7 rounded-tile ${d.totalMs >= 6 * MS.hour ? 'bg-danger/70' : d.totalMs >= 3 * MS.hour ? 'bg-primary/70' : d.totalMs > 0 ? 'bg-primary/35' : 'bg-surface-2'}`}
               />
             ))}
           </div>
-          <p className="text-2xs text-muted mt-2">
-            Last 7 days — darker means longer. (Red = 6h+, we need to talk.)
-          </p>
+          <p className="text-2xs text-muted mt-2">{t('insights.heatNote')}</p>
         </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Weekday rhythm */}
         <Card className="lg:col-span-2">
-          <SectionTitle title="Weekly rhythm" hint="Average usage per weekday (last 14 days)" />
+          <SectionTitle title={t('insights.rhythm')} hint={t('insights.rhythmHint')} />
           <WeekdayAverageChart days={snap.history14} height={210} />
         </Card>
 
         {/* Concentration */}
         <Card>
-          <SectionTitle title="Focus profile" hint="How concentrated your week is" />
+          <SectionTitle title={t('insights.focus')} hint={t('insights.focusHint')} />
           <div className="space-y-3">
             <div>
               <div className="flex justify-between text-2xs">
-                <span className="text-muted">Top site share</span>
+                <span className="text-muted">{t('insights.topShare')}</span>
                 <span className="font-semibold">
-                  {topWeek ? `${domainDisplayName(topWeek.domain)} · ${topSharePct}%` : '—'}
+                  {topWeek
+                    ? t('insights.topShareValue', {
+                        site: domainDisplayName(topWeek.domain),
+                        share: formatPercent(topSharePct),
+                      })
+                    : '—'}
                 </span>
               </div>
               <ProgressBar value={topWeek?.share ?? 0} className="mt-1.5" />
             </div>
             <div className="grid grid-cols-2 gap-2 text-2xs">
               <div className="rounded-tile bg-surface-2/60 p-2.5">
-                <div className="text-muted">Quietest day</div>
+                <div className="text-muted">{t('insights.quietest')}</div>
                 <div className="mt-0.5 font-semibold">
                   {bestDay ? formatDuration(bestDay.totalMs) : '—'}
                 </div>
                 <div className="text-2xs text-muted">
                   {bestDay
-                    ? new Date(bestDay.date + 'T12:00:00').toLocaleDateString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })
+                    ? formatDate(bestDay.date, { weekday: 'short', month: 'short', day: 'numeric' })
                     : ''}
                 </div>
               </div>
               <div className="rounded-tile bg-surface-2/60 p-2.5">
-                <div className="text-muted">Heaviest day</div>
+                <div className="text-muted">{t('insights.heaviest')}</div>
                 <div className="mt-0.5 font-semibold">
                   {worstDay ? formatDuration(worstDay.totalMs) : '—'}
                 </div>
                 <div className="text-2xs text-muted">
                   {worstDay
-                    ? new Date(worstDay.date + 'T12:00:00').toLocaleDateString('en-US', {
+                    ? formatDate(worstDay.date, {
                         weekday: 'short',
                         month: 'short',
                         day: 'numeric',
@@ -133,10 +132,10 @@ export function InsightsTab() {
             </div>
             <p className="text-2xs text-muted">
               {topSharePct >= 60
-                ? 'One site rules your week. A little variety never hurt anybody.'
+                ? t('insights.oneSiteRules')
                 : topSharePct >= 40
-                  ? 'Nicely concentrated — you know what you like.'
-                  : 'A balanced browsing diet. Nutritionists approve.'}
+                  ? t('insights.concentrated')
+                  : t('insights.balanced')}
             </p>
           </div>
         </Card>
@@ -145,8 +144,8 @@ export function InsightsTab() {
       {/* Daily challenges */}
       <Card>
         <SectionTitle
-          title="🎯 Daily challenges"
-          hint="Three small quests, targets computed from YOUR yesterday — resets at midnight"
+          title={t('insights.challenges')}
+          hint={t('insights.challengesHint')}
           right={
             <Chip
               tone={
@@ -155,15 +154,15 @@ export function InsightsTab() {
                   : 'default'
               }
             >
-              {doneChallenges}/{snap.challenges.length}
+              {t('insights.challengesCount', {
+                done: doneChallenges,
+                total: snap.challenges.length,
+              })}
             </Chip>
           }
         />
         {snap.challenges.length === 0 ? (
-          <p className="text-2xs text-muted py-4 text-center">
-            Challenges appear after your first day of tracking — they need yesterday's real numbers
-            as fair targets.
-          </p>
+          <p className="text-2xs text-muted py-4 text-center">{t('insights.challengesEmpty')}</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-3">
             {snap.challenges.map((c) => {
@@ -191,12 +190,14 @@ export function InsightsTab() {
                       />
                       <div className="mt-1 flex justify-between text-2xs text-muted tabular-nums">
                         <span>{formatDuration(todayTotal)}</span>
-                        <span>target {formatDuration(c.target)}</span>
+                        <span>{t('insights.target', { time: formatDuration(c.target) })}</span>
                       </div>
                     </div>
                   )}
                   {c.status === 'done' && (
-                    <p className="mt-2 text-2xs font-medium text-success">Done! +40 XP</p>
+                    <p className="mt-2 text-2xs font-medium text-success">
+                      {t('insights.done', { xp: CHALLENGE_XP })}
+                    </p>
                   )}
                 </div>
               );
@@ -207,27 +208,27 @@ export function InsightsTab() {
 
       {/* Fun facts */}
       <Card>
-        <SectionTitle title="By the numbers" hint="Little honest facts about your last 14 days" />
+        <SectionTitle title={t('insights.byNumbers')} hint={t('insights.byNumbersHint')} />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <FactChip
             icon={<BarChart3 size={14} />}
-            label="14-day total"
-            value={formatDuration(snap.history14.reduce((s, d) => s + d.totalMs, 0))}
+            label={t('insights.total14')}
+            value={<Duration ms={snap.history14.reduce((s, d) => s + d.totalMs, 0)} />}
           />
           <FactChip
             icon={<Sparkles size={14} />}
-            label="14-day visits"
-            value={String(snap.history14.reduce((s, d) => s + d.visits, 0))}
+            label={t('insights.visits14')}
+            value={formatNumber(snap.history14.reduce((s, d) => s + d.visits, 0))}
           />
           <FactChip
             icon={<Target size={14} />}
-            label="Avg per active day"
-            value={formatDuration(snap.last7.dailyAvgMs)}
+            label={t('insights.avgActive')}
+            value={<Duration ms={snap.last7.dailyAvgMs} />}
           />
           <FactChip
             icon={<Flame size={14} />}
-            label="Current streak"
-            value={`${snap.profile.streak.current} days`}
+            label={t('insights.currentStreak')}
+            value={tp('insights.days', snap.profile.streak.current)}
           />
         </div>
       </Card>
@@ -235,7 +236,15 @@ export function InsightsTab() {
   );
 }
 
-function FactChip({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function FactChip({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
     <div className="rounded-tile border border-line/15 bg-surface-2/60 p-3">
       <div className="flex items-center gap-1.5 text-muted [&>svg]:h-3.5 [&>svg]:w-3.5">

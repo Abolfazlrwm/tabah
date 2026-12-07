@@ -6,7 +6,7 @@
 
 import { describe, expect, it, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { Mascot, MOOD_LABELS } from '../src/components/Mascot';
+import { MASCOT_MOODS, Mascot, moodLabel } from '../src/components/Mascot';
 import { useAppStore } from '../src/store/useAppStore';
 import { buildDemoData } from '../src/store/demoData';
 import { dayKey, MS } from '../src/core/time';
@@ -15,10 +15,12 @@ describe('Mascot component', () => {
   beforeEach(cleanup);
 
   it('renders an SVG with pixel rects for every mood', () => {
-    for (const mood of Object.keys(MOOD_LABELS) as (keyof typeof MOOD_LABELS)[]) {
+    expect(MASCOT_MOODS).toHaveLength(8);
+    for (const mood of MASCOT_MOODS) {
       const { container, unmount } = render(<Mascot mood={mood} size={32} />);
       const svg = container.querySelector('svg');
       expect(svg).not.toBeNull();
+      expect(svg?.getAttribute('aria-label')).toContain(moodLabel(mood));
       const rects = container.querySelectorAll('rect');
       expect(rects.length).toBeGreaterThan(10); // a real body, not an empty shell
       unmount();

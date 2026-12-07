@@ -4,9 +4,46 @@
  * tailwind.config.ts / tokens.css; no hardcoded hex values here.
  */
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { isRtl, t } from '../i18n';
+import { durationParts } from '../i18n/format';
 import { domainDisplayName, domainColor, faviconUrl } from '../core/urls';
+
+// ---------------------------------------------------------------------------
+// Brand + typographic helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * The wordmark. Always left-to-right and isolated: inside right-to-left text
+ * the bidi algorithm would otherwise move the "!" in front ("!TABAH").
+ */
+export function Brand({ className = '' }: { className?: string }) {
+  return (
+    <span dir="ltr" translate="no" className={`font-extrabold tracking-tight ${className}`}>
+      TABAH<span className="text-gradient">!</span>
+    </span>
+  );
+}
+
+/**
+ * A duration with the numbers emphasized and the units set small —
+ * "6h 43m", «۶ ساعت ۴۳ دقیقه». Keeps hero numbers on one line in either
+ * language and still reads naturally to screen readers.
+ */
+export function Duration({ ms }: { ms: number }) {
+  return (
+    <>
+      {durationParts(ms).map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          {part.value}
+          <span className="text-[0.6em] font-semibold text-muted">{part.unit}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Card
@@ -117,7 +154,7 @@ export function StatTile({
 }: {
   icon: ReactNode;
   label: string;
-  value: string;
+  value: ReactNode;
   delta?: string;
   deltaTone?: 'positive' | 'negative' | 'neutral';
   className?: string;
@@ -136,7 +173,7 @@ export function StatTile({
         <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>
         <span className="text-2xs font-medium uppercase tracking-wider">{label}</span>
       </div>
-      <div className="mt-1.5 flex items-baseline gap-2">
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
         <span className="text-title font-semibold tabular-nums tracking-tight">{value}</span>
         {delta && <span className={`text-2xs font-medium ${tone}`}>{delta}</span>}
       </div>
@@ -169,8 +206,11 @@ export function ProgressBar({
         className={`h-full rounded-pill ${animated ? 'transition-all duration-slow' : ''}`}
         style={{
           width: `${pct}%`,
+          // The gradient runs from where the bar starts: the left edge, or the
+          // right edge in right-to-left languages.
           background:
-            color ?? 'linear-gradient(90deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
+            color ??
+            `linear-gradient(${isRtl() ? 270 : 90}deg, rgb(var(--c-primary)), rgb(var(--c-accent)))`,
         }}
       />
     </div>
@@ -214,7 +254,7 @@ export function Toggle({
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-fast ${
-            checked ? 'left-[22px]' : 'left-0.5'
+            checked ? 'start-[22px]' : 'start-0.5'
           } ${checked ? 'bg-surface' : 'bg-surface border border-line/40'}`}
         />
       </button>
@@ -260,8 +300,8 @@ export function Chip({
             e.stopPropagation();
             onRemove();
           }}
-          className="ml-0.5 rounded-full p-0.5 hover:bg-surface hover:text-text"
-          aria-label="Remove"
+          className="ms-0.5 rounded-full p-0.5 hover:bg-surface hover:text-text"
+          aria-label={t('common.remove')}
         >
           <X size={11} />
         </button>
@@ -301,16 +341,16 @@ export function Spinner({ size = 20, className = '' }: { size?: number; classNam
       className={`inline-block animate-spin rounded-full border-2 border-primary/25 border-t-primary ${className}`}
       style={{ width: size, height: size }}
       role="status"
-      aria-label="Loading"
+      aria-label={t('common.loading')}
     />
   );
 }
 
-export function LoadingPanel({ label = 'Crunching your tabs…' }: { label?: string }) {
+export function LoadingPanel({ label }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-line/15 bg-surface px-6 py-12">
       <Spinner size={26} />
-      <p className="text-2xs text-muted">{label}</p>
+      <p className="text-2xs text-muted">{label ?? t('common.crunching')}</p>
     </div>
   );
 }
@@ -361,7 +401,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   danger = false,
   onConfirm,
   onCancel,
@@ -398,10 +438,10 @@ export function ConfirmDialog({
         <p className="text-micro text-muted mt-2 whitespace-pre-line">{message}</p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
-            {confirmLabel}
+            {confirmLabel ?? t('common.confirm')}
           </Button>
         </div>
       </div>

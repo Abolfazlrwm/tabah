@@ -15,6 +15,7 @@ import type {
   DayAggregate,
   DayStats,
   ImportMode,
+  ImportPreview,
   PeriodAggregate,
   Profile,
   Settings,
@@ -29,9 +30,11 @@ import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
 import { clampMinutes } from '../core/limits';
 import { levelProgress, type LevelProgress } from '../core/gamification/xp';
 import { CHALLENGE_MAP } from '../core/gamification/challenges';
-import { challengeDisplay } from '../core/gamification/engine';
+import { challengeDescription, challengeTitle } from '../core/gamification/challengeText';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
-import { formatDuration } from '../core/time';
+import type { RoastContext } from '../core/roast/engine';
+import { isRtl, resolveLocale, setLocale, t, tp, type Locale, type MessageKey } from '../i18n';
+import { loadLocale } from '../i18n/load';
 import {
   buildExportBundle,
   applyImport,
@@ -61,6 +64,8 @@ export interface AchievementView {
 export interface AppSnapshot {
   ready: boolean;
   demo: boolean;
+  /** Resolved UI language (the `language` setting with `auto` applied). */
+  locale: Locale;
   /** Wall-clock at last refresh — drives "today" computations. */
   now: number;
   today: DayAggregate | null;
@@ -181,6 +186,7 @@ function deriveSnapshot(
   data: TabahData,
   now: number,
   trackingState: TrackingState | null,
+  locale: Locale,
 ): AppSnapshot {
   const todayKey = dayKey(now);
   // Calendar step, not now − 24h: on the day after a 23h DST day, now − 24h
@@ -206,8 +212,8 @@ function deriveSnapshot(
           const target = def?.target(yesterdayStats) ?? 0;
           return {
             id: item.id,
-            title: def ? challengeDisplay(def, target, formatDuration) : item.id,
-            description: def?.description ?? '',
+            title: def ? challengeTitle(def, target, locale) : item.id,
+            description: def ? challengeDescription(def, locale) : '',
             status: item.status,
             target,
             unit: def?.unit ?? ('ms' as const),
@@ -230,6 +236,7 @@ function deriveSnapshot(
   return {
     ready: true,
     demo: !isExtensionContext(),
+    locale,
     now,
     today,
     yesterday,
@@ -253,6 +260,7 @@ function deriveSnapshot(
 const initialSnapshot: AppSnapshot = {
   ready: false,
   demo: !isExtensionContext(),
+  locale: 'en',
   now: Date.now(),
   today: null,
   yesterday: null,
@@ -273,6 +281,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   async init() {
     applyTheme(get().settings.theme);
+    set({ locale: await applyLocale(get().settings.language) });
     await get().refresh();
   },
 
@@ -281,7 +290,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const store = activeStore();
     const data = await store.load();
     const trackingState = await store.loadTrackingState();
-    set(deriveSnapshot(data, now, trackingState));
+    // The locale must be current before the snapshot is published: every
+    // component re-renders from it and reads strings through t().
+    const locale = await applyLocale(data.settings.language);
+    set(deriveSnapshot(data, now, trackingState, locale));
     applyTheme(data.settings.theme);
   },
 
@@ -377,24 +389,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const bundle = buildExportBundle(data);
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
       downloadBlob(exportFilename(), blob);
-      return { ok: true, message: `Exported ${Object.keys(bundle.days).length} day(s) of stats.` };
+      return { ok: true, message: tp('transfer.exported', Object.keys(bundle.days).length) };
     } catch (err) {
       console.error('[TABAH] export failed', err);
-      return { ok: false, message: 'Export failed — your data is untouched. Please try again.' };
+      return { ok: false, message: t('transfer.exportFailed') };
     }
   },
 
   async importStats(raw, mode) {
     const preview = buildImportPreview(raw);
     if (!preview.valid) {
-      return { ok: false, message: preview.error ?? 'Import failed validation.' };
+      return { ok: false, message: importErrorMessage(preview) };
     }
     // Never trust the parsed file directly — same validate + migrate chain the
     // store uses, so old-schema exports upgrade on the way in and hand-edited
     // files are repaired before they can touch live data.
     const bundle = sanitizeExportBundle(JSON.parse(raw));
     if (!bundle) {
-      return { ok: false, message: 'This file was not exported by TABAH!.' };
+      return { ok: false, message: t('importError.notTabah') };
     }
     try {
       // Awaited: success is only reported once the data is really stored.
@@ -403,15 +415,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
       });
     } catch (err) {
       console.error('[TABAH] import failed', err);
-      return {
-        ok: false,
-        message: 'Import failed while saving — your existing data is unchanged.',
-      };
+      return { ok: false, message: t('transfer.saveFailed') };
     }
     await get().refresh();
     return {
       ok: true,
-      message: `Imported ${preview.dayCount} day(s) (${mode} mode). Your stats just gained weight.`,
+      message: tp(
+        mode === 'merge' ? 'transfer.importedMerge' : 'transfer.importedReplace',
+        preview.dayCount,
+      ),
     };
   },
 }));
@@ -426,18 +438,44 @@ export function applyTheme(theme: Settings['theme']): void {
   root.classList.toggle('theme-dark', theme === 'dark');
 }
 
+/**
+ * Resolve the language setting (`auto` follows the browser), load its pack,
+ * make it the active locale for t(), and mirror it on <html> so `lang`-scoped
+ * styles and right-to-left layout follow. A pack that fails to load leaves
+ * the UI in English instead of half-translated.
+ */
+export async function applyLocale(setting: Settings['language']): Promise<Locale> {
+  let locale = resolveLocale(setting, globalThis.navigator?.language);
+  try {
+    await loadLocale(locale);
+  } catch (err) {
+    console.error(`[TABAH] could not load the "${locale}" language pack`, err);
+    locale = 'en';
+  }
+  setLocale(locale);
+  const root = document.documentElement;
+  root.lang = locale;
+  root.dir = isRtl(locale) ? 'rtl' : 'ltr';
+  return locale;
+}
+
+/** A rejected import preview as a sentence in the UI language. */
+export function importErrorMessage(preview: ImportPreview): string {
+  if (preview.errorCode) {
+    return t(`importError.${preview.errorCode}` as MessageKey, {
+      detail: preview.errorDetail ?? '',
+    });
+  }
+  return preview.error ?? t('transfer.invalid');
+}
+
 /** Deterministic pseudo-now for tests/demo: keeps "today" computations honest. */
 export function effectiveNow(snapshot: AppSnapshot): number {
   return snapshot.now;
 }
 
 /** Build the roast/mascot context from the current snapshot. */
-export function roastContext(snapshot: AppSnapshot): {
-  today: DayStats | null;
-  yesterday: DayStats | null;
-  week: PeriodAggregate;
-  now: number;
-} & Record<string, unknown> {
+export function roastContext(snapshot: AppSnapshot): RoastContext {
   const todayKey = dayKey(snapshot.now);
   const yesterdayKey = prevDayKey(todayKey);
   const today = snapshot.today
@@ -461,6 +499,8 @@ export function roastContext(snapshot: AppSnapshot): {
     yesterday,
     week: snapshot.last7,
     now: snapshot.now,
+    intensity: snapshot.settings.roastIntensity,
+    locale: snapshot.locale,
   };
 }
 

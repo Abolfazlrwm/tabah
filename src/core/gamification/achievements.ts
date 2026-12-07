@@ -198,7 +198,7 @@ export function evaluateAchievements(ctx: AchievementContext): string[] {
   for (const def of ACHIEVEMENTS) {
     const existing = ctx.profile.achievements[def.id];
     if (existing) continue;
-    let pass = false;
+    let pass: boolean;
     try {
       pass = def.check(ctx);
     } catch {

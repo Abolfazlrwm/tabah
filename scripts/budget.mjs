@@ -6,6 +6,12 @@
  * dashboard chunk fails CI here — before it ships to users.
  *
  * Run: npm run budget   (after npm run build)
+ *
+ * Raised in v1.12.0 (hour-by-hour rhythm), measured, not guessed:
+ *   - background.js 12 → 13 KB: hourly bucketing in the tracker and the
+ *     hour-bucket sanitizer took the worker from 11.9 to 12.2 KB gz.
+ *   - global 75 → 76 KB: the rhythm aggregation and its English strings
+ *     ship in the shared chunk (74.3 → 74.9 KB gz), leaving no headroom.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -14,10 +20,10 @@ import { join } from 'node:path';
 const ASSETS = 'dist/assets';
 const BUDGETS = [
   { pattern: /^popup-.*\.js$/, maxKB: 8, note: 'popup entry — must stay tiny, zero charts' },
-  { pattern: /^global-.*\.js$/, maxKB: 75, note: 'shared react/zustand/lucide chunk' },
+  { pattern: /^global-.*\.js$/, maxKB: 76, note: 'shared react/zustand/lucide chunk' },
   { pattern: /^dashboard-.*\.js$/, maxKB: 140, note: 'dashboard app + recharts' },
   { pattern: /^pack-fa-.*\.js$/, maxKB: 12, note: 'Persian text pack — loaded only in Persian sessions' },
-  { pattern: /^background\.js$/, path: 'dist/background.js', maxKB: 12, note: 'self-contained MV3 service worker' },
+  { pattern: /^background\.js$/, path: 'dist/background.js', maxKB: 13, note: 'self-contained MV3 service worker' },
 ];
 const TOTAL_BUDGET_KB = 250;
 

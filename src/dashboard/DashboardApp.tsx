@@ -44,8 +44,7 @@ export default function DashboardApp() {
   useEffect(() => {
     void snap.init();
     void snap.requestFlush();
-    const interval = setInterval(() => void snap.refresh(), 60_000);
-    return () => clearInterval(interval);
+    return snap.watch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -107,6 +106,7 @@ export default function DashboardApp() {
           tabs={tabs}
           active={tab}
           onChange={setTab}
+          label={t('nav.label')}
           className="w-full flex-wrap justify-start"
         />
       </div>
@@ -117,11 +117,12 @@ export default function DashboardApp() {
           <Brand className="text-title" />
           <p className="text-2xs text-muted mt-1">{t('app.tagline')}</p>
         </div>
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 space-y-1" aria-label={t('nav.label')}>
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
+              aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => setTab(item.id)}
               className={`flex w-full items-center gap-2.5 rounded-tile px-3.5 py-2.5 text-micro font-medium transition-all duration-fast ${
                 tab === item.id

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { badgeText } from '../src/core/badge';
 import {
   clampMinutes,
+  limitAlertKey,
   limitStatuses,
   MAX_LIMIT_MINUTES,
   MIN_LIMIT_MINUTES,
@@ -14,6 +15,7 @@ import {
 } from '../src/core/limits';
 import { defaultSettings, TabahStore, validateData } from '../src/core/storage';
 import { IDLE_DETECTION_MS, Tracker } from '../src/background/tracker';
+import { isHeard, soundChanged, stoppedBeingHeard } from '../src/background/tabs';
 import { dayKey, MS } from '../src/core/time';
 import { useAppStore } from '../src/store/useAppStore';
 import { FakeClock, FakeStorage, localTime } from './helpers';
@@ -64,6 +66,18 @@ describe('daily limits', () => {
     expect(newlyExceeded(list, []).map((l) => l.pattern)).toEqual(['google.com', 'youtube.com']);
     expect(newlyExceeded(list, ['youtube.com']).map((l) => l.pattern)).toEqual(['google.com']);
     expect(newlyExceeded(limitStatuses([], { 'youtube.com': 60 }), [])).toEqual([]);
+  });
+
+  it('raising a limit you already passed re-arms its alert', () => {
+    const at60 = limitStatuses(sites, { 'youtube.com': 60 });
+    const announced = newlyExceeded(at60, []).map(limitAlertKey);
+    expect(announced).toEqual([`youtube.com@${MS.hour}`]);
+    expect(newlyExceeded(at60, announced)).toEqual([]);
+    // 65 minutes used: a 62-minute budget is crossed again and announced again.
+    const at62 = limitStatuses(sites, { 'youtube.com': 62 });
+    expect(newlyExceeded(at62, announced).map((l) => l.pattern)).toEqual(['youtube.com']);
+    // Keys stored before they carried the budget still silence the site today.
+    expect(newlyExceeded(at62, ['youtube.com'])).toEqual([]);
   });
 
   it('sanitizes stored and imported limits', () => {
@@ -274,5 +288,37 @@ describe('store: setSiteLimit (demo mode)', () => {
     await store.setSiteLimit('twitch.tv', null);
     expect(limits()).toEqual(others);
     expect(await store.setSiteLimit('not a site', 30)).toBe(false);
+  });
+});
+
+describe('what counts as sound the user hears', () => {
+  const muted = { muted: true };
+  const unmuted = { muted: false };
+
+  it('a muted tab is not heard, even though Chrome reports it audible', () => {
+    expect(isHeard({ audible: true, mutedInfo: unmuted })).toBe(true);
+    expect(isHeard({ audible: true })).toBe(true);
+    expect(isHeard({ audible: true, mutedInfo: muted })).toBe(false);
+    expect(isHeard({ audible: false, mutedInfo: unmuted })).toBe(false);
+    expect(isHeard({})).toBe(false);
+  });
+
+  it('muting and unmuting are sound changes, like starting and stopping', () => {
+    expect(soundChanged({ audible: true })).toBe(true);
+    expect(soundChanged({ mutedInfo: muted })).toBe(true);
+    expect(soundChanged({})).toBe(false);
+  });
+
+  it('presence ends when heard sound stops or is muted — not when silent sound stops', () => {
+    // Video ends in an unmuted tab: the user was there until now.
+    expect(stoppedBeingHeard({ audible: false }, { audible: false, mutedInfo: unmuted })).toBe(true);
+    // The user mutes a playing tab: they were there to click it.
+    expect(stoppedBeingHeard({ mutedInfo: muted }, { audible: true, mutedInfo: muted })).toBe(true);
+    // A muted video ends: it never counted as presence.
+    expect(stoppedBeingHeard({ audible: false }, { audible: false, mutedInfo: muted })).toBe(false);
+    // Muting a silent tab, unmuting, or sound starting prove nothing.
+    expect(stoppedBeingHeard({ mutedInfo: muted }, { audible: false, mutedInfo: muted })).toBe(false);
+    expect(stoppedBeingHeard({ mutedInfo: unmuted }, { audible: true, mutedInfo: unmuted })).toBe(false);
+    expect(stoppedBeingHeard({ audible: true }, { audible: true })).toBe(false);
   });
 });

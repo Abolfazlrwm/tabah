@@ -78,17 +78,27 @@ export function SettingsTab() {
   };
 
   const onPickFile = async (file: File | undefined) => {
+    // Clear the input at once (the content lives in state): browsers fire no
+    // change event for the same file twice, so re-picking it after Cancel or
+    // after fixing it would otherwise do nothing.
+    if (fileRef.current) fileRef.current.value = '';
     if (!file) return;
     setImportMessage(null);
+    setImportRaw(null);
+    setImportPreview(null);
     // Reject before reading: never pull a huge file into memory.
     if (file.size > MAX_IMPORT_BYTES) {
-      setImportRaw(null);
-      setImportPreview(null);
       setImportMessage({ ok: false, text: t('settings.fileTooLarge') });
-      if (fileRef.current) fileRef.current.value = '';
       return;
     }
-    const raw = await file.text();
+    let raw: string;
+    try {
+      raw = await file.text();
+    } catch {
+      // Moved, deleted or permission revoked between picking and reading.
+      setImportMessage({ ok: false, text: t('settings.fileUnreadable') });
+      return;
+    }
     setImportRaw(raw);
     setImportPreview(buildImportPreview(raw));
   };

@@ -129,3 +129,33 @@ describe('service worker wording', () => {
     expect(achievementNotice('fa', 'unknown', undefined).title).toBe('🏆 دستاورد جدید!');
   });
 });
+
+describe('challenge progress in the snapshot', () => {
+  it('each card measures what its title caps, like certification does', async () => {
+    const snap = await fresh();
+    const byId = new Map(snap.challenges.map((c) => [c.id, c]));
+    const today = snap.today!;
+    // The demo's set: stay-under, no-binge, no-tab-storm.
+    expect(byId.get('stay-under')?.current).toBe(today.totalMs);
+    // Regression: "every site under X" showed today's TOTAL against the per-site cap.
+    expect(byId.get('no-binge')?.current).toBe(today.domains[0]!.ms);
+    expect(byId.get('no-binge')?.current).toBeLessThan(today.totalMs);
+    expect(byId.get('no-tab-storm')?.current).toBe(today.visits);
+    for (const c of snap.challenges) {
+      expect(c.over).toBe(c.id === 'focus-sites' ? c.current > c.target : c.current >= c.target);
+    }
+  });
+});
+
+describe('the usual-day baseline', () => {
+  it('averages the 7 days BEFORE today, so today never skews its own baseline', async () => {
+    const snap = await fresh();
+    const todayKey = snap.history14[snap.history14.length - 1]!.date;
+    const previous = snap.history14.slice(-8, -1).filter((d) => d.totalMs > 0);
+    const expected = previous.reduce((sum, d) => sum + d.totalMs, 0) / previous.length;
+    expect(snap.usualDayMs).toBeCloseTo(expected, 6);
+    expect(previous.map((d) => d.date)).not.toContain(todayKey);
+    // last7 still describes "this week", today included.
+    expect(snap.last7.dayCount).toBe(snap.history14.slice(-7).filter((d) => d.totalMs > 0).length);
+  });
+});

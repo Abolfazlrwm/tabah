@@ -58,11 +58,11 @@ export default defineConfig({
       //     English and in Persian
       //   - src/background/index.ts (SW shell, chrome.* I/O) → smoke test again
       thresholds: {
-        'src/core/time.ts': { lines: 100, branches: 88 },
+        'src/core/time.ts': { lines: 100, branches: 90 },
         'src/core/aggregations.ts': { lines: 100, branches: 77 },
         'src/core/types.ts': { lines: 100, branches: 100 },
         'src/core/storage.ts': { lines: 95, branches: 93, functions: 84 },
-        'src/core/transfer.ts': { lines: 98, branches: 88 },
+        'src/core/transfer.ts': { lines: 98, branches: 90 },
         'src/core/urls.ts': { lines: 100, branches: 96, functions: 100 },
         'src/core/roast/engine.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/roast/pools.en.ts': { lines: 100, branches: 100, functions: 100 },
@@ -70,7 +70,7 @@ export default defineConfig({
         'src/core/roast/achievementLines.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/gamification/xp.ts': { lines: 100, branches: 83 },
         'src/core/gamification/achievements.ts': { lines: 98, branches: 97, functions: 100 },
-        'src/core/gamification/challenges.ts': { lines: 88, branches: 86, functions: 93 },
+        'src/core/gamification/challenges.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/gamification/engine.ts': { lines: 100, branches: 97 },
         'src/core/gamification/achievementText.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/gamification/challengeText.ts': { lines: 100, branches: 100, functions: 100 },
@@ -82,6 +82,7 @@ export default defineConfig({
         'src/core/badge.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/siteNames.ts': { lines: 100, branches: 100, functions: 100 },
         'src/background/workerText.ts': { lines: 100, branches: 100, functions: 100 },
+        'src/background/tabs.ts': { lines: 100, branches: 100, functions: 100 },
         'src/i18n/index.ts': { lines: 100, branches: 94, functions: 100 },
         'src/i18n/units.ts': { lines: 100, branches: 100, functions: 100 },
         'src/i18n/format.ts': { lines: 100, branches: 97, functions: 100 },

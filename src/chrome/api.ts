@@ -5,7 +5,8 @@
  * demo mode (running outside an extension context) can be detected cleanly.
  */
 
-import type { PopupQuery } from '../core/types';
+import type { WorkerMessage } from '../core/types';
+import { DATA_KEY } from '../core/storage';
 
 /** True when running inside a real extension context (popup/dashboard/SW). */
 export function isExtensionContext(): boolean {
@@ -26,8 +27,22 @@ export async function openDashboard(): Promise<void> {
   await chrome.tabs.create({ url });
 }
 
+/**
+ * Call `listener` whenever the stored usage data changes — written by the
+ * service worker or by another open page. Returns the unsubscribe; a no-op
+ * outside the extension (preview mode has no shared storage).
+ */
+export function onStoredDataChanged(listener: () => void): () => void {
+  if (!isExtensionContext() || !chrome.storage?.onChanged) return () => undefined;
+  const handler = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'local' && DATA_KEY in changes) listener();
+  };
+  chrome.storage.onChanged.addListener(handler);
+  return () => chrome.storage.onChanged.removeListener(handler);
+}
+
 /** Send a typed message to the background worker; resolves with its reply. */
-export function sendToBackground<T>(message: PopupQuery): Promise<T | null> {
+export function sendToBackground<T>(message: WorkerMessage): Promise<T | null> {
   if (!isExtensionContext()) return Promise.resolve(null);
   try {
     return chrome.runtime.sendMessage(message) as Promise<T | null>;

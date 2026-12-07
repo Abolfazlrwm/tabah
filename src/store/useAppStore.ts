@@ -29,7 +29,7 @@ import { isExcluded, normalizeExclusionPattern } from '../core/urls';
 import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
 import { clampMinutes } from '../core/limits';
 import { levelProgress, type LevelProgress } from '../core/gamification/xp';
-import { CHALLENGE_MAP } from '../core/gamification/challenges';
+import { CHALLENGE_MAP, withinTarget } from '../core/gamification/challenges';
 import { challengeDescription, challengeTitle } from '../core/gamification/challengeText';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
 import type { RoastContext } from '../core/roast/engine';
@@ -42,7 +42,12 @@ import {
   exportFilename,
   sanitizeExportBundle,
 } from '../core/transfer';
-import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
+import {
+  downloadBlob,
+  isExtensionContext,
+  onStoredDataChanged,
+  sendToBackground,
+} from '../chrome/api';
 
 export interface ChallengeView {
   id: string;
@@ -51,6 +56,10 @@ export interface ChallengeView {
   status: ChallengeState['status'];
   /** Real numeric target (ms or count) for progress bars. */
   target: number;
+  /** Today's value against the target, measured exactly as certification does. */
+  current: number;
+  /** `current` is already past the target. */
+  over: boolean;
   unit: 'ms' | 'count';
 }
 
@@ -71,6 +80,12 @@ export interface AppSnapshot {
   yesterday: DayAggregate | null;
   last7: PeriodAggregate;
   last30: PeriodAggregate;
+  /**
+   * Average active day over the 7 days BEFORE today: the baseline "today vs
+   * your usual day" compares against. last7 includes today, which would pull
+   * its own baseline toward itself.
+   */
+  usualDayMs: number;
   /** Last 14 day slots incl. zero-usage days — chart-friendly. */
   history14: DayAggregate[];
   /** Today's domains by most recent visit (recent activity feed). */
@@ -86,6 +101,12 @@ export interface AppSnapshot {
 interface AppStore extends AppSnapshot {
   init: () => Promise<void>;
   refresh: () => Promise<void>;
+  /**
+   * Keep the snapshot live while a page is open: re-derive when the stored
+   * data changes (the worker's heartbeat, another open page) and once a
+   * minute (midnight rollover while nothing is written). Returns the cleanup.
+   */
+  watch: () => () => void;
   requestFlush: () => Promise<void>;
   markAchievementsSeen: () => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
@@ -205,24 +226,33 @@ function deriveSnapshot(
     : null;
   const last7 = aggregateRange(data.days, trailingDayKeys(todayKey, 7)[0] ?? todayKey, todayKey);
   const last30 = aggregateRange(data.days, trailingDayKeys(todayKey, 30)[0] ?? todayKey, todayKey);
+  const previous7 = aggregateRange(
+    data.days,
+    trailingDayKeys(yesterdayKey, 7)[0] ?? yesterdayKey,
+    yesterdayKey,
+  );
 
   const history14: DayAggregate[] = trailingDayKeys(todayKey, 14).map((key) =>
     data.days[key] ? aggregateDay(data.days[key] as DayStats) : emptyAggregate(key),
   );
 
   const yesterdayStats = data.days[yesterdayKey] ?? null;
-  const challenges =
+  const measuredDay = todayStats ?? { date: todayKey, totalMs: 0, visitCount: 0, byDomain: {} };
+  const challenges: ChallengeView[] =
     data.profile.challenges.date === todayKey
       ? data.profile.challenges.items.map((item) => {
           const def = CHALLENGE_MAP.get(item.id);
           const target = def?.target(yesterdayStats) ?? 0;
+          const current = def ? def.measure(measuredDay) : 0;
           return {
             id: item.id,
             title: def ? challengeTitle(def, target, locale) : item.id,
             description: def ? challengeDescription(def, locale) : '',
             status: item.status,
             target,
-            unit: def?.unit ?? ('ms' as const),
+            current,
+            over: def ? !withinTarget(def, current, target) : false,
+            unit: def?.unit ?? 'ms',
           };
         })
       : [];
@@ -248,6 +278,7 @@ function deriveSnapshot(
     yesterday,
     last7,
     last30,
+    usualDayMs: previous7.dailyAvgMs,
     history14,
     recentActivity,
     profile: data.profile,
@@ -263,6 +294,36 @@ function deriveSnapshot(
 // Store
 // ---------------------------------------------------------------------------
 
+/** Writes arrive in bursts (a heartbeat, then gamification); refresh once per burst. */
+const LIVE_REFRESH_DELAY_MS = 250;
+
+let refreshSeq = 0;
+let latestRefresh: Promise<void> = Promise.resolve();
+
+/**
+ * Run `fn` once, `delayMs` after the first of a burst of triggers.
+ * `cancel` drops a pending run.
+ */
+export function coalesce(
+  fn: () => void,
+  delayMs: number,
+): { trigger: () => void; cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    trigger() {
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        fn();
+      }, delayMs);
+    },
+    cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
+
 const initialSnapshot: AppSnapshot = {
   ready: false,
   demo: !isExtensionContext(),
@@ -272,6 +333,7 @@ const initialSnapshot: AppSnapshot = {
   yesterday: null,
   last7: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
   last30: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
+  usualDayMs: 0,
   history14: [],
   recentActivity: [],
   profile: { ...defaultProfile() },
@@ -292,15 +354,36 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async refresh() {
-    const now = Date.now();
-    const store = activeStore();
-    const data = await store.load();
-    const trackingState = await store.loadTrackingState();
-    // The locale must be current before the snapshot is published: every
-    // component re-renders from it and reads strings through t().
-    const locale = await applyLocale(data.settings.language);
-    set(deriveSnapshot(data, now, trackingState, locale));
-    applyTheme(data.settings.theme);
+    const seq = ++refreshSeq;
+    const run = (async () => {
+      const now = Date.now();
+      const store = activeStore();
+      const data = await store.load();
+      const trackingState = await store.loadTrackingState();
+      // The locale must be current before the snapshot is published: every
+      // component re-renders from it and reads strings through t().
+      const locale = await applyLocale(data.settings.language);
+      // Last request wins: a refresh that started earlier but finished later
+      // (it waited on a language pack, say) must not publish older data.
+      if (seq !== refreshSeq) return;
+      set(deriveSnapshot(data, now, trackingState, locale));
+      applyTheme(data.settings.theme);
+    })();
+    latestRefresh = run;
+    await run;
+    // Superseded: resolve once the snapshot that counts is published.
+    if (seq !== refreshSeq) await latestRefresh;
+  },
+
+  watch() {
+    const refresh = coalesce(() => void get().refresh(), LIVE_REFRESH_DELAY_MS);
+    const minute = setInterval(refresh.trigger, 60_000);
+    const stopListening = onStoredDataChanged(refresh.trigger);
+    return () => {
+      clearInterval(minute);
+      stopListening();
+      refresh.cancel();
+    };
   },
 
   async requestFlush() {

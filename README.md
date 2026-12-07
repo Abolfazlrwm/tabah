@@ -5,6 +5,7 @@
 **English** | [فارسی](README.fa.md)
 
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/concepts/mv3-overview)
@@ -93,7 +94,7 @@ No host permissions, no content scripts, no remote code.
 
 **Does it slow the browser down?** No. The background worker sleeps between events; the dashboard only loads when you open it.
 
-**What about watching videos without touching the mouse?** That counts — as long as the tab is playing sound. You can switch this off in Settings.
+**What about watching videos without touching the mouse?** That counts — as long as the tab is playing sound you can hear (a muted tab doesn't count). You can switch this off in Settings.
 
 **Can I trust the numbers after my laptop slept?** Yes. Time is only credited up to the last sign of activity, and the tracking engine is covered by tests for sleep, clock changes, daylight saving and racing events.
 

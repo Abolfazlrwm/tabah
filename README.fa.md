@@ -7,6 +7,7 @@
 [English](README.md) | **فارسی**
 
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 
@@ -82,7 +83,7 @@ npm run build        # → dist/
 
 **مرورگر را کند نمی‌کند؟** نه. بخش پس‌زمینه بین رویدادها می‌خوابد و داشبورد فقط وقتی بازش کنید بارگذاری می‌شود.
 
-**اگر فیلم ببینم و به ماوس دست نزنم چه؟** حساب می‌شود، به شرط اینکه تب صدا پخش کند. از تنظیمات می‌توانید خاموشش کنید.
+**اگر فیلم ببینم و به ماوس دست نزنم چه؟** حساب می‌شود، به شرط اینکه تب صدایی پخش کند که می‌شنوید (تبِ بی‌صداشده حساب نمی‌شود). از تنظیمات می‌توانید خاموشش کنید.
 
 **بعد از خواب لپ‌تاپ می‌شود به عددها اعتماد کرد؟** بله. زمان فقط تا آخرین نشانه‌ی فعالیت حساب می‌شود و موتور شمارش برای خواب سیستم، تغییر ساعت، ساعت تابستانی و رویدادهای هم‌زمان تست شده است.
 

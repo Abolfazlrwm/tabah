@@ -4,7 +4,7 @@
  * tailwind.config.ts / tokens.css; no hardcoded hex values here.
  */
 
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { isRtl, t } from '../i18n';
 import { durationParts } from '../i18n/format';
@@ -363,21 +363,27 @@ export function Tabs<T extends string>({
   tabs,
   active,
   onChange,
+  label,
   className = '',
 }: {
   tabs: { id: T; label: string; icon?: ReactNode }[];
   active: T;
   onChange: (id: T) => void;
+  /** Names the group for assistive technology ("Period", "Sections"). */
+  label: string;
   className?: string;
 }) {
   return (
     <div
+      role="group"
+      aria-label={label}
       className={`inline-flex items-center gap-1 rounded-pill border border-line/20 bg-surface-2/70 p-1 ${className}`}
     >
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
+          aria-pressed={active === tab.id}
           onClick={() => onChange(tab.id)}
           className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-2xs font-medium transition-all duration-fast ${
             active === tab.id
@@ -455,9 +461,12 @@ export function ConfirmDialog({
 
 export function DomainFavicon({ domain, size = 28 }: { domain: string; size?: number }) {
   const url = faviconUrl(domain, size * 2);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const fallbackColor = domainColor(domain);
-  const letter = domainDisplayName(domain).charAt(0).toUpperCase();
-  if (!url) {
+  // First character, not first UTF-16 unit: names in other scripts may start
+  // outside the Basic Multilingual Plane.
+  const letter = (Array.from(domainDisplayName(domain))[0] ?? '?').toUpperCase();
+  if (!url || failedUrl === url) {
     return (
       <span
         className="inline-flex shrink-0 items-center justify-center rounded-tile font-bold text-white"
@@ -480,18 +489,9 @@ export function DomainFavicon({ domain, size = 28 }: { domain: string; size?: nu
         width={size}
         height={size}
         className="h-full w-full object-contain"
-        onError={(e) => {
-          // favicon missing → swap in letter avatar
-          const span = e.currentTarget.parentElement;
-          if (span) {
-            span.style.background = fallbackColor;
-            e.currentTarget.style.display = 'none';
-            span.insertAdjacentHTML(
-              'beforeend',
-              `<span style="color:#fff;font-weight:700;font-size:${size * 0.5}px">${letter}</span>`,
-            );
-          }
-        }}
+        // Missing favicon → the letter avatar, rendered by React (no HTML
+        // built from data, so nothing here can ever become markup).
+        onError={() => setFailedUrl(url)}
       />
     </span>
   );

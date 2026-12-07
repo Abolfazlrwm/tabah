@@ -255,8 +255,5 @@ export interface ImportPreview {
 // Chrome messaging
 // ---------------------------------------------------------------------------
 
-export type PopupQuery =
-  | { type: 'getSnapshot' }
-  | { type: 'getRoast'; kind: RoastKind; domain?: string }
-  | { type: 'flush' }
-  | { type: 'achievementSeen'; id: string };
+/** Everything the pages may ask of the service worker — nothing else is accepted. */
+export type WorkerMessage = { type: 'flush' } | { type: 'achievementSeen'; id: string };

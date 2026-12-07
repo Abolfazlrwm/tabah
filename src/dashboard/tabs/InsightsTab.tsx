@@ -29,7 +29,6 @@ export function InsightsTab() {
     [...snap.history14].filter((d) => d.totalMs > 0).sort((a, b) => b.totalMs - a.totalMs)[0] ??
     null;
   const doneChallenges = snap.challenges.filter((c) => c.status === 'done').length;
-  const todayTotal = snap.today?.totalMs ?? 0;
 
   return (
     <div className="space-y-5">
@@ -166,8 +165,8 @@ export function InsightsTab() {
         ) : (
           <div className="grid gap-3 md:grid-cols-3">
             {snap.challenges.map((c) => {
-              const progress =
-                c.unit === 'ms' && c.target > 0 ? Math.min(1, todayTotal / c.target) : 0;
+              const progress = c.target > 0 ? Math.min(1, c.current / c.target) : 0;
+              const value = (n: number) => (c.unit === 'ms' ? formatDuration(n) : formatNumber(n));
               return (
                 <div
                   key={c.id}
@@ -182,15 +181,15 @@ export function InsightsTab() {
                     )}
                   </div>
                   <p className="text-2xs text-muted mt-1">{c.description}</p>
-                  {c.unit === 'ms' && c.status !== 'done' && (
+                  {c.status !== 'done' && (
                     <div className="mt-2.5">
                       <ProgressBar
                         value={progress}
-                        color={todayTotal >= c.target ? 'rgb(var(--c-danger) / 0.8)' : undefined}
+                        color={c.over ? 'rgb(var(--c-danger) / 0.8)' : undefined}
                       />
                       <div className="mt-1 flex justify-between text-2xs text-muted tabular-nums">
-                        <span>{formatDuration(todayTotal)}</span>
-                        <span>{t('insights.target', { time: formatDuration(c.target) })}</span>
+                        <span>{value(c.current)}</span>
+                        <span>{t('insights.target', { value: value(c.target) })}</span>
                       </div>
                     </div>
                   )}

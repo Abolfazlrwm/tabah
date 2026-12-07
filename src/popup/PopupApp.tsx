@@ -79,6 +79,7 @@ export default function PopupApp() {
   useEffect(() => {
     void snap.init();
     void snap.requestFlush();
+    return snap.watch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

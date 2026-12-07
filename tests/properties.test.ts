@@ -42,6 +42,7 @@ import {
 import { awardXp, levelForXp, levelProgress, xpForLevel } from '../src/core/gamification/xp';
 import { dailyRoast, domainRoast, oneLiner, weeklyRoast } from '../src/core/roast/engine';
 import type { RoastContext } from '../src/core/roast/engine';
+import { sanitizeDay } from '../src/core/storage';
 import type { DayStats, DomainStats, Profile, RoastIntensity } from '../src/core/types';
 
 // ---------------------------------------------------------------------------
@@ -530,6 +531,48 @@ describe('roast engine properties', () => {
         expect(oneLiner(ctx)).toBe(oneLiner(ctx));
         expect(domainRoast(ctx, 'youtube.com')).toEqual(domainRoast(ctx, 'youtube.com'));
       })
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// storage.ts — the sanitizer every stored and imported day passes through
+// ---------------------------------------------------------------------------
+
+describe('storage sanitizer properties', () => {
+  const MAX_DAY = 25 * MS.hour; // the longest (DST fall-back) day
+  /** Anything a corrupted, hand-edited or foreign file could hold for one day. */
+  const ARB_RAW_DAY = fc.record({
+    totalMs: fc.oneof(fc.integer({ min: -MS.hour, max: 30 * MS.hour }), fc.constant('x'), fc.constant(null)),
+    visitCount: fc.oneof(fc.integer({ min: -5, max: 1000 }), fc.constant(undefined)),
+    byDomain: fc.dictionary(
+      fc.constantFrom('a.com', 'A.com', 'b.org', 'not a host', 'news.example'),
+      fc.record({
+        ms: fc.integer({ min: -MS.hour, max: 10 * MS.hour }),
+        visits: fc.integer({ min: -3, max: 50 }),
+        firstVisit: fc.oneof(fc.constant(0), ARB_MS),
+        lastVisit: fc.oneof(fc.constant(0), ARB_MS),
+      }),
+      { maxKeys: 5 },
+    ),
+  });
+
+  it('a sanitized day is always internally consistent', () => {
+    fc.assert(
+      fc.property(ARB_RAW_DAY, (raw) => {
+        const day = sanitizeDay(raw, '2026-01-01');
+        expect(day).not.toBeNull();
+        const sites = Object.values(day!.byDomain);
+        const sitesMs = sites.reduce((sum, site) => sum + site.ms, 0);
+        // Never less than its own sites (up to the cap), never above the cap.
+        expect(day!.totalMs).toBeGreaterThanOrEqual(Math.min(sitesMs, MAX_DAY));
+        expect(day!.totalMs).toBeLessThanOrEqual(MAX_DAY);
+        for (const site of sites) {
+          expect(site.ms).toBeGreaterThanOrEqual(0);
+          expect(site.visits).toBeGreaterThanOrEqual(0);
+          expect(site.domain).toBe(site.domain.toLowerCase());
+        }
+      }),
     );
   });
 });

@@ -3,6 +3,7 @@ import {
   dayKey,
   dayDiff,
   dayStart,
+  earliestKnown,
   formatClock,
   formatDuration,
   nextDayStart,
@@ -58,15 +59,16 @@ describe('splitAcrossDays (midnight rollover)', () => {
   it('keeps a segment inside one day whole', () => {
     const start = new Date(2026, 0, 15, 10, 0).getTime();
     const parts = splitAcrossDays(start, 30 * MS.minute);
-    expect(parts).toEqual([{ day: '2026-01-15', ms: 30 * MS.minute }]);
+    expect(parts).toEqual([{ day: '2026-01-15', start, ms: 30 * MS.minute }]);
   });
 
   it('splits a segment that crosses local midnight into two correct days', () => {
     const start = new Date(2026, 0, 15, 23, 45).getTime();
     const parts = splitAcrossDays(start, 30 * MS.minute); // 15 min before + 15 after midnight
     expect(parts).toEqual([
-      { day: '2026-01-15', ms: 15 * MS.minute },
-      { day: '2026-01-16', ms: 15 * MS.minute },
+      { day: '2026-01-15', start, ms: 15 * MS.minute },
+      // The second part starts exactly at local midnight.
+      { day: '2026-01-16', start: new Date(2026, 0, 16).getTime(), ms: 15 * MS.minute },
     ]);
     expect(parts.reduce((s, p) => s + p.ms, 0)).toBe(30 * MS.minute);
   });
@@ -78,6 +80,11 @@ describe('splitAcrossDays (midnight rollover)', () => {
     expect(total).toBe(30 * MS.hour);
     expect(parts[0]?.day).toBe('2026-01-14');
     expect(parts[parts.length - 1]?.day).toBe('2026-01-16');
+    // Parts are contiguous: each starts where the previous one ended.
+    parts.slice(1).forEach((part, i) => {
+      const prev = parts[i]!;
+      expect(part.start).toBe(prev.start + prev.ms);
+    });
   });
 
   it('returns empty for zero/negative durations', () => {
@@ -119,5 +126,15 @@ describe('seeded randomness (stable roasts/challenges)', () => {
     const list = ['x', 'y', 'z'];
     expect(seededPick(list, 's1')).toBe(seededPick(list, 's1'));
     expect(list).toContain(seededPick(list, 'anything'));
+  });
+});
+
+describe('earliestKnown', () => {
+  it('treats 0 as unknown, never as the epoch', () => {
+    expect(earliestKnown(5, 9)).toBe(5);
+    expect(earliestKnown(9, 5)).toBe(5);
+    expect(earliestKnown(0, 9)).toBe(9);
+    expect(earliestKnown(9, 0)).toBe(9);
+    expect(earliestKnown(0, 0)).toBe(0);
   });
 });

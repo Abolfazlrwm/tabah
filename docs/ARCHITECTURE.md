@@ -43,7 +43,7 @@ flowchart LR
     TR --> GAM["post-flush hook →<br/>runGamification → notifications"]
 ```
 
-The popup and dashboard do **not** message the service worker to read data — they read `chrome.storage.local` directly and subscribe to `storage.onChanged`. The messaging protocol (`PopupQuery`) only covers `flush`, `achievementSeen` and readiness acks.
+The popup and dashboard do **not** message the service worker to read data — they read `chrome.storage.local` directly and re-derive whenever the stored data changes (`storage.onChanged`, a burst of writes coalesced into one refresh) and once a minute, so midnight rolls over even while nothing is written. Refreshes are last-request-wins: an older read that finishes late never publishes over a newer one. The messaging protocol (`WorkerMessage`) carries only `flush` and `achievementSeen`; anything else is rejected.
 
 ---
 
@@ -68,7 +68,7 @@ A segment is the pair `(activeDomain, segmentStart)`. Three guards keep the numb
 | **Evidence window** | Credit is capped at `lastEventAt + grace` — the last moment the worker had *proof* of activity. System sleep, closed laptops and dead browsers never leak into stats. | `EVENT_GRACE_MS = 90_000` |
 | **Segment cap** | A single segment credits at most this much, bounding any missed-heartbeat pathology. | `SEGMENT_CAP_MS = 120_000` |
 | **Idle back-dating** | `chrome.idle` reports `idle` one detection interval after the last input. An idle transition credits nothing past `now − 60s` and retracts time already booked inside that window (a short, persisted `recentCredits` log). `locked` is not back-dated. | `IDLE_DETECTION_MS = 60_000` |
-| **Media counts as presence** | An audible active tab keeps an `idle` user present (setting `countMedia`); when media ends the moment is recorded as `lastPresenceAt`, and an idle pause is never back-dated before it. A locked screen always pauses. | — |
+| **Media counts as presence** | An active tab playing sound the user can hear keeps an `idle` user present (setting `countMedia`). A tab the user muted does not count, even though Chrome still reports it `audible` (`src/background/tabs.ts`). When heard sound stops or is muted, the moment is recorded as `lastPresenceAt`, and an idle pause is never back-dated before it. A locked screen always pauses. | `features-v19.test.ts` |
 | **Idle is sticky** | `chrome.idle` fires only on transitions, so every resync and heartbeat passes the current `chrome.idle.queryState()`; while the system is not `active`, tab events (autoplay, auto-refresh) cannot resume accrual. | — |
 
 Credit is computed as `min(now, lastEventAt + 90s) − segmentStart`, clamped to the cap, and only booked when tracking is enabled and the domain is not excluded. Time is then **split at local midnights** (`splitAcrossDays`), so an overnight session books each portion to its own day — the day key is a locale-independent `YYYY-MM-DD` local date.
@@ -112,7 +112,7 @@ Aggregates (`PeriodAggregate`, `DomainUsage`, …) are **computed, never persist
 | `storage.onChanged` (`tabah:data`) | apply settings from the change payload (no re-parse) |
 | `runtime.onInstalled` | persist defaults, create heartbeat alarm, `idle.setDetectionInterval(60)`, open dashboard on install |
 | `runtime.onStartup` | recover via `handleBrowserStartup()`, re-create alarm |
-| `runtime.onMessage` (`PopupQuery`) | own-extension senders only, shape-validated by `parseWorkerMessage`: `flush` / `achievementSeen` (catalogue ids only) / readiness acks |
+| `runtime.onMessage` (`WorkerMessage`) | own-extension senders only, shape-validated by `parseWorkerMessage`: `flush` / `achievementSeen` (catalogue ids only) |
 
 `scheduleResync()` is single-flight: a burst of tab events produces one `chrome.tabs.query` + one state transition, not a thundering herd. The resync resolves the **focused window's active tab** and the current idle state and calls `tracker.syncActive(domain, idleState)`, which atomically switches segments, refreshes the evidence for an unchanged domain, or stays paused while the system is idle.
 
@@ -185,7 +185,7 @@ CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scop
 
 ## Testing map
 
-The suite is 427 tests across 24 files (`tests/`), plus three real-browser scripts:
+The suite is 461 tests across 26 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
@@ -206,7 +206,9 @@ The suite is 427 tests across 24 files (`tests/`), plus three real-browser scrip
 | `messages.test.ts` | Worker message validation |
 | `features-v19.test.ts` | Daily limits, toolbar badge format, media-aware presence |
 | `perf.test.ts` | Latency budgets on 400 days × 100 domains |
-| `ui.test.tsx` | Dashboard/popup rendering (jsdom + testing-library) |
+| `ui.test.tsx` | Mascot, favicon fallback and store rendering (jsdom + testing-library) |
+| `dashboard-tabs.test.tsx` | The real Websites and Settings tabs: daily-only roasts, period switcher state, re-picking and unreadable import files |
+| `live-refresh.test.ts` | Live pages: coalesced storage-change refreshes, the minute tick, last-request-wins refreshes |
 
 Real browser (`npm run build` first): `npm run smoke` (the artifact loads), `npm run a11y` (axe, WCAG 2.x A/AA), `npm run e2e` (browsing becomes stored stats; exclude & erase works). Set `PW_CHANNEL=msedge` to use an installed browser instead of Playwright's Chromium.
 

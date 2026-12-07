@@ -8,6 +8,9 @@ on:
       - '.github/workflows/deploy-landing.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-landing
   cancel-in-progress: true
@@ -31,8 +34,12 @@ jobs:
     if: needs.gate.outputs.ready == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Deploy landing/ to production
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx -y vercel@latest deploy --prod --yes --cwd landing --token "$VERCEL_TOKEN"
+        # A pinned CLI: this step holds the production token, so it must never
+        # run whatever happens to be published as "latest" at deploy time.
+        run: npx -y vercel@68.7.0 deploy --prod --yes --cwd landing --token "$VERCEL_TOKEN"

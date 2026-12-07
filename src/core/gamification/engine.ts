@@ -16,7 +16,13 @@
 import type { TabahData } from '../types';
 import { dayKey, prevDayKey } from '../time';
 import { evaluateAchievements, ACHIEVEMENT_MAP } from './achievements';
-import { CHALLENGE_MAP, CHALLENGE_XP, generateDailyChallenges, isLateInDay } from './challenges';
+import {
+  CHALLENGE_MAP,
+  CHALLENGE_XP,
+  challengeMet,
+  generateDailyChallenges,
+  isLateInDay,
+} from './challenges';
 import { awardXp } from './xp';
 
 export const DAILY_BONUS_XP = 10;
@@ -75,7 +81,7 @@ export function runGamification(data: TabahData, now: number): GamificationResul
         const target = def.target(prevYesterday);
         if (target === null) continue;
         try {
-          if (def.check(prevDay, target, true)) {
+          if (challengeMet(def, prevDay, target, true)) {
             item.status = 'done';
             item.completedAt = now;
             completedChallenges.push(item.id);
@@ -100,7 +106,7 @@ export function runGamification(data: TabahData, now: number): GamificationResul
       const target = def.target(yesterday);
       if (target === null) continue;
       try {
-        if (def.check(today, target, lateInDay)) {
+        if (challengeMet(def, today, target, lateInDay)) {
           item.status = 'done';
           item.completedAt = now;
           completedChallenges.push(item.id);

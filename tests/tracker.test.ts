@@ -308,6 +308,38 @@ describe('midnight rollover', () => {
     expect(data.days['2026-06-15']?.byDomain['youtube.com']?.ms).toBe(10 * MS.minute);
     expect(data.days['2026-06-16']?.byDomain['youtube.com']?.ms).toBe(10 * MS.minute);
   });
+
+  it('keeps each day\'s visit timestamps inside that day', async () => {
+    // Regression: both days were stamped with the flush time, so yesterday's
+    // "last visit" landed after midnight and today's "first visit" was the
+    // flush, not midnight — which also unlocked the 6 AM achievement at 00:10.
+    const start = localTime(2026, 6, 15, 23, 50);
+    const { clock, store, tracker } = rig(start, { cap: MS.hour, grace: MS.hour });
+    await tracker.setActive('youtube.com');
+    clock.advance(20 * MS.minute);
+    await tracker.flush('alarm');
+
+    const data = await store.load();
+    const midnight = localTime(2026, 6, 16, 0, 0);
+    const before = data.days['2026-06-15']?.byDomain['youtube.com'];
+    const after = data.days['2026-06-16']?.byDomain['youtube.com'];
+    expect(before?.firstVisit).toBe(start);
+    expect(before?.lastVisit).toBe(midnight - 1);
+    expect(dayKey(before?.lastVisit ?? 0)).toBe('2026-06-15');
+    expect(after?.firstVisit).toBe(midnight);
+    expect(after?.lastVisit).toBe(clock.now());
+  });
+
+  it('a capped segment stamps the end of the credited time, not the flush', async () => {
+    const start = localTime(2026, 6, 15, 10, 0);
+    const { clock, store, tracker } = rig(start, { cap: MS.minute, grace: MS.hour });
+    await tracker.setActive('github.com');
+    clock.advance(2 * MS.minute); // only the first minute is creditable
+    await tracker.flush('alarm');
+    const site = (await store.load()).days['2026-06-15']?.byDomain['github.com'];
+    expect(site?.ms).toBe(MS.minute);
+    expect(site?.lastVisit).toBe(start + MS.minute);
+  });
 });
 
 describe('exclusions & master switch', () => {

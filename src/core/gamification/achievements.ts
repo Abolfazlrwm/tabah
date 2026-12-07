@@ -29,6 +29,9 @@ function topShare(day: DayStats): number {
   return top;
 }
 
+/** "Early" starts at 4 AM: before that, being up is the night owl's business. */
+const EARLY_BIRD_FROM_HOUR = 4;
+
 /**
  * Checks see full per-site stats only for `ctx.today` and `ctx.yesterday`;
  * older days arrive as totals in `ctx.history`. Evaluation runs after every
@@ -126,10 +129,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (ctx) => {
       const today = ctx.today;
       if (!today) return false;
+      // The day's FIRST activity decides: a late session running past
+      // midnight starts the day at 00:xx — a night owl, not an early bird.
       // firstVisit === 0 means "unknown" — never treat it as a real timestamp.
-      return Object.values(today.byDomain).some(
-        (d) => d.firstVisit > 0 && hourOfDay(d.firstVisit) < 6,
-      );
+      const starts = Object.values(today.byDomain)
+        .map((d) => d.firstVisit)
+        .filter((t) => t > 0);
+      if (starts.length === 0) return false;
+      const hour = hourOfDay(Math.min(...starts));
+      return hour >= EARLY_BIRD_FROM_HOUR && hour < 6;
     },
   },
   {

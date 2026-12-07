@@ -48,7 +48,7 @@
 import type { TabahData, TrackingState } from '../core/types';
 import type { TabahStore } from '../core/storage';
 import { isExcluded } from '../core/urls';
-import { splitAcrossDays, dayKey, prevDayKey } from '../core/time';
+import { splitAcrossDays, dayKey, prevDayKey, type DayPart } from '../core/time';
 
 /** Maximum wall-clock time a single segment may credit (sleep/hibernation guard). */
 export const SEGMENT_CAP_MS = 120_000;
@@ -381,7 +381,6 @@ export class Tracker {
 
     // ---- credit (pure computation over the current segment) --------------
     let credit = 0;
-    let creditEnd = now;
     const domain = state.activeDomain;
     if (
       domain &&
@@ -392,7 +391,7 @@ export class Tracker {
       // Never credit past the last evidence of activity, nor past an idle
       // cutoff, and never more than the segment cap (guards against sleep,
       // crash, suspended alarms).
-      creditEnd = Math.min(
+      const creditEnd = Math.min(
         now,
         state.lastEventAt + this.opts.eventGraceMs,
         plan.creditCutoff ?? Infinity,
@@ -437,7 +436,7 @@ export class Tracker {
     await this.store.mutate(
       (data) => {
         for (const part of parts) {
-          this.creditDay(data, part.day, domain as string, part.ms, creditEnd);
+          this.creditDay(data, part, domain as string);
           touchedDays.push(part.day);
           creditedMs += part.ms;
         }
@@ -486,16 +485,24 @@ export class Tracker {
     return d;
   }
 
-  private creditDay(data: TabahData, day: string, domain: string, ms: number, at: number): void {
-    const d = this.ensureDay(data, day);
-    d.totalMs += ms;
+  /**
+   * Book one day's part of a credited span. Visit timestamps stay inside
+   * that day: a span crossing midnight leaves yesterday's record ending at
+   * 23:59:59.999 and starts today's at 00:00, instead of stamping both with
+   * the flush time (which put yesterday's last visit after midnight).
+   */
+  private creditDay(data: TabahData, part: DayPart, domain: string): void {
+    const end = part.start + part.ms;
+    const lastMoment = dayKey(end) === part.day ? end : end - 1;
+    const d = this.ensureDay(data, part.day);
+    d.totalMs += part.ms;
     let site = d.byDomain[domain];
     if (!site) {
-      site = { domain, ms: 0, visits: 0, firstVisit: at, lastVisit: at };
+      site = { domain, ms: 0, visits: 0, firstVisit: part.start, lastVisit: lastMoment };
       d.byDomain[domain] = site;
     }
-    site.ms += ms;
-    site.lastVisit = at;
+    site.ms += part.ms;
+    site.lastVisit = Math.max(site.lastVisit, lastMoment);
   }
 
   /** Take back `ms` of time booked to `domain` from `start`. Returns ms removed. */

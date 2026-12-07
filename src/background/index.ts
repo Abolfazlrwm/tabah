@@ -24,12 +24,13 @@ import { isExtensionContext } from '../chrome/api';
 import type { Settings, TabahData } from '../core/types';
 import { defaultSettings, sanitizeSettings } from '../core/storage';
 import { badgeText } from '../core/badge';
-import { limitStatuses, newlyExceeded } from '../core/limits';
+import { limitAlertKey, limitStatuses, newlyExceeded } from '../core/limits';
 import { dayKey } from '../core/time';
 import { domainDisplayName } from '../core/urls';
 import { openDashboard } from '../chrome/api';
 import { ACHIEVEMENT_MAP } from '../core/gamification/achievements';
 import { parseWorkerMessage } from './messages';
+import { isHeard, soundChanged, stoppedBeingHeard } from './tabs';
 import { achievementNotice, limitNotice, toolbarTitle, workerLocale } from './workerText';
 
 const HEARTBEAT_ALARM = 'tabah-heartbeat';
@@ -100,8 +101,8 @@ async function resolveActiveTab(): Promise<{ domain: string | null; mediaPlaying
   // against a future manifest change).
   if (!tab || !tab.url || tab.incognito) return { domain: null, mediaPlaying: false };
   const domain = extractDomain(tab.url);
-  // `audible` is true while the tab produces sound (video, music, calls).
-  return { domain, mediaPlaying: Boolean(domain && tab.audible && settings.countMedia) };
+  // Sound the user can hear (video, music, calls) counts as presence.
+  return { domain, mediaPlaying: Boolean(domain && settings.countMedia && isHeard(tab)) };
 }
 
 /** System idle state right now (computed on demand from OS input time). */
@@ -177,7 +178,7 @@ async function notifyLimits(data: TabahData): Promise<void> {
   const fresh = newlyExceeded(statuses, notified);
   if (fresh.length === 0) return;
   await chrome.storage.local.set({
-    [ALERTS_KEY]: { day: today, notified: [...notified, ...fresh.map((s) => s.pattern)] },
+    [ALERTS_KEY]: { day: today, notified: [...notified, ...fresh.map(limitAlertKey)] },
   });
   const locale = workerLocale(data.settings.language);
   for (const s of fresh) {
@@ -259,16 +260,19 @@ if (isExtensionContext()) {
 
   chrome.tabs.onActivated.addListener(() => scheduleResync());
 
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-    const mediaChanged = changeInfo.audible !== undefined;
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, changedTab) => {
+    const mediaChanged = soundChanged(changeInfo);
     if (!changeInfo.url && changeInfo.status !== 'complete' && !mediaChanged) return;
     void (async () => {
       // Only react when the changed tab is the active one in the focused window.
       const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       if (!active || active.id !== tabId) return;
-      // Media that just stopped proves the user was there until now, so a
-      // following idle pause is not back-dated into the video they watched.
-      if (changeInfo.audible === false && settings.countMedia) await tracker.notePresence();
+      // Sound that just stopped (or was muted) proves the user was there
+      // until now, so a following idle pause is not back-dated into the
+      // video they watched.
+      if (settings.countMedia && stoppedBeingHeard(changeInfo, changedTab)) {
+        await tracker.notePresence();
+      }
       scheduleResync();
     })().catch(() => undefined);
   });
@@ -349,12 +353,6 @@ if (isExtensionContext()) {
           }
           case 'achievementSeen': {
             await store.mutate((data) => markSeen(data.profile.achievements, [message.id]));
-            sendResponse({ ok: true });
-            return;
-          }
-          case 'getRoast':
-          case 'getSnapshot': {
-            // UI reads storage directly; ack so callers can await readiness.
             sendResponse({ ok: true });
             return;
           }

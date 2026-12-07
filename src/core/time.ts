@@ -53,24 +53,41 @@ export function dayDiff(a: string, b: string): number {
   return Math.round((dayStart(b) - dayStart(a)) / MS.day);
 }
 
+/** One day's share of a span: `[start, start + ms)`, all inside `day`. */
+export interface DayPart {
+  day: string;
+  start: number;
+  ms: number;
+}
+
 /**
  * Split an accrual segment `[start, start + ms)` at local midnights.
- * Returns one `(dayKey, portionMs)` pair per day touched, in order.
+ * Returns one part per day touched, in order, each with its own start.
  * Used so that time accrued across midnight is booked to the right day.
  */
-export function splitAcrossDays(start: number, ms: number): { day: string; ms: number }[] {
+export function splitAcrossDays(start: number, ms: number): DayPart[] {
   if (ms <= 0) return [];
-  const out: { day: string; ms: number }[] = [];
+  const out: DayPart[] = [];
   let cursor = start;
   let remaining = ms;
   while (remaining > 0) {
     const boundary = nextDayStart(cursor);
     const inThisDay = Math.min(remaining, boundary - cursor);
-    out.push({ day: dayKey(cursor), ms: inThisDay });
+    out.push({ day: dayKey(cursor), start: cursor, ms: inThisDay });
     remaining -= inThisDay;
     cursor += inThisDay;
   }
   return out;
+}
+
+/**
+ * The earlier of two stored timestamps, where 0 means "unknown" — never
+ * "the epoch". Merging a known first visit with an unknown one keeps it.
+ */
+export function earliestKnown(a: number, b: number): number {
+  if (a <= 0) return b;
+  if (b <= 0) return a;
+  return Math.min(a, b);
 }
 
 /** "2h 34m" / "45m" / "<1m" — human-friendly duration formatting. */

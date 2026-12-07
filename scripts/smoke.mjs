@@ -12,7 +12,9 @@
  *      runner jitter),
  *   6. switching to Persian through the real Settings control turns both
  *      pages right-to-left, loads the bundled Persian font, and leaves no
- *      raw message keys or broken values on screen.
+ *      raw message keys or broken values on screen,
+ *   7. no page reports a Content-Security-Policy violation (the manifest's
+ *      policy is strict; a violation is a feature silently not working).
  *
  * Run: npm run smoke   (requires `npx playwright install chromium --no-shell`)
  *      PW_CHANNEL=msedge npm run smoke   — use an installed Chromium-based
@@ -30,6 +32,17 @@ function check(ok, label, detail = '') {
   const line = `${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`;
   console.log(line);
   if (!ok) problems.push(line);
+}
+
+/** Console messages a Content-Security-Policy violation produces. */
+const CSP_VIOLATION = /Content Security Policy|Refused to (load|execute|apply|connect|frame)/i;
+const cspViolations = [];
+function watchCsp(page, label) {
+  page.on('console', (message) => {
+    if (message.type() === 'error' && CSP_VIOLATION.test(message.text())) {
+      cspViolations.push(`${label}: ${message.text()}`);
+    }
+  });
 }
 
 /** Visible text that should never reach a user: raw i18n keys, broken values. */
@@ -65,6 +78,7 @@ try {
   const popupErrors = [];
   const popup = await context.newPage();
   popup.on('pageerror', (e) => popupErrors.push(e.message));
+  watchCsp(popup, 'popup');
   const popupT0 = Date.now();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`, { waitUntil: 'networkidle' });
   const popupLoadMs = Date.now() - popupT0;
@@ -79,6 +93,7 @@ try {
   const dashErrors = [];
   const dash = await context.newPage();
   dash.on('pageerror', (e) => dashErrors.push(e.message));
+  watchCsp(dash, 'dashboard');
   const dashT0 = Date.now();
   await dash.goto(`chrome-extension://${extensionId}/src/dashboard/index.html`, { waitUntil: 'networkidle' });
   const dashLoadMs = Date.now() - dashT0;
@@ -89,6 +104,8 @@ try {
   );
   check(dashTitle.includes('TABAH!'), 'dashboard opens', `title "${dashTitle}"`);
   check(navCount === 1, 'dashboard navigation renders', 'Achievements button found');
+  const current = await dash.locator('nav [aria-current="page"]').allInnerTexts();
+  check(current.length === 1 && current[0].includes('Overview'), 'navigation marks the current section', current.join(' | ') || 'none');
   check(storageReachable, 'chrome.storage.local reachable', 'get(null) callback fired');
   check(dashLoadMs < 12000, 'dashboard loads within budget', `${dashLoadMs}ms (budget 12s)`);
   check(dashErrors.length === 0, 'dashboard throws nothing', dashErrors.join(' | ') || 'clean');
@@ -110,21 +127,26 @@ try {
   await dash.waitForTimeout(300);
   const faLeaks = await textLeaks(dash);
   check(faLeaks.length === 0, 'Persian dashboard shows no raw keys or broken values', faLeaks.join(' | ') || 'clean');
-  const fontLoaded = await dash.evaluate(async () => {
-    await document.fonts.load('16px Vazirmatn', 'سلام');
-    return document.fonts.check('16px Vazirmatn', 'سلام');
+  // fonts.check() is also true for a face that FAILED to load, so ask the
+  // face itself: it must have actually loaded.
+  const fontStatus = await dash.evaluate(async () => {
+    await document.fonts.load('16px Vazirmatn', 'سلام').catch(() => []);
+    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Vazirmatn');
+    return face ? face.status : 'missing';
   });
-  check(fontLoaded, 'bundled Persian font loads offline', 'Vazirmatn');
+  check(fontStatus === 'loaded', 'bundled Persian font loads offline', `Vazirmatn: ${fontStatus}`);
 
   const faPopupErrors = [];
   const faPopup = await context.newPage();
   faPopup.on('pageerror', (e) => faPopupErrors.push(e.message));
+  watchCsp(faPopup, 'popup (fa)');
   await faPopup.goto(`chrome-extension://${extensionId}/src/popup/index.html`, { waitUntil: 'networkidle' });
   await faPopup.waitForFunction(() => document.documentElement.dir === 'rtl', null, { timeout: 5000 });
   const popupLeaks = await textLeaks(faPopup);
   check(popupLeaks.length === 0, 'Persian popup shows no raw keys or broken values', popupLeaks.join(' | ') || 'clean');
   check(dashErrors.length === 0, 'dashboard throws nothing in Persian', dashErrors.join(' | ') || 'clean');
   check(faPopupErrors.length === 0, 'popup throws nothing in Persian', faPopupErrors.join(' | ') || 'clean');
+  check(cspViolations.length === 0, 'no Content-Security-Policy violations on any page', cspViolations.join(' | ') || 'clean');
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);
   problems.push(`HARNESS ${err.message}`);

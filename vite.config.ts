@@ -69,7 +69,7 @@ export default defineConfig({
         'src/core/roast/pools.fa.ts': { lines: 100, functions: 100 },
         'src/core/roast/achievementLines.ts': { lines: 100, branches: 100, functions: 100 },
         'src/core/gamification/xp.ts': { lines: 100, branches: 83 },
-        'src/core/gamification/achievements.ts': { lines: 86, branches: 77, functions: 95 },
+        'src/core/gamification/achievements.ts': { lines: 98, branches: 97, functions: 100 },
         'src/core/gamification/challenges.ts': { lines: 88, branches: 86, functions: 93 },
         'src/core/gamification/engine.ts': { lines: 100, branches: 97 },
         'src/core/gamification/achievementText.ts': { lines: 100, branches: 100, functions: 100 },

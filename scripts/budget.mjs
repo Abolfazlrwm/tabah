@@ -29,7 +29,7 @@ for (const budget of BUDGETS) {
   const file = budget.path
     ? budget.path
     : join(ASSETS, readdirSync(ASSETS).find((f) => budget.pattern.test(f)) ?? `MISSING-${budget.pattern.source}`);
-  let gzKB = 0;
+  let gzKB;
   try {
     gzKB = gzipSync(readFileSync(file)).length / 1024;
   } catch {

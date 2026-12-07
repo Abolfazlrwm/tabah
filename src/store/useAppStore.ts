@@ -42,7 +42,12 @@ import {
   exportFilename,
   sanitizeExportBundle,
 } from '../core/transfer';
-import { isExtensionContext, downloadBlob, sendToBackground } from '../chrome/api';
+import {
+  downloadBlob,
+  isExtensionContext,
+  onStoredDataChanged,
+  sendToBackground,
+} from '../chrome/api';
 
 export interface ChallengeView {
   id: string;
@@ -86,6 +91,12 @@ export interface AppSnapshot {
 interface AppStore extends AppSnapshot {
   init: () => Promise<void>;
   refresh: () => Promise<void>;
+  /**
+   * Keep the snapshot live while a page is open: re-derive when the stored
+   * data changes (the worker's heartbeat, another open page) and once a
+   * minute (midnight rollover while nothing is written). Returns the cleanup.
+   */
+  watch: () => () => void;
   requestFlush: () => Promise<void>;
   markAchievementsSeen: () => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
@@ -263,6 +274,36 @@ function deriveSnapshot(
 // Store
 // ---------------------------------------------------------------------------
 
+/** Writes arrive in bursts (a heartbeat, then gamification); refresh once per burst. */
+const LIVE_REFRESH_DELAY_MS = 250;
+
+let refreshSeq = 0;
+let latestRefresh: Promise<void> = Promise.resolve();
+
+/**
+ * Run `fn` once, `delayMs` after the first of a burst of triggers.
+ * `cancel` drops a pending run.
+ */
+export function coalesce(
+  fn: () => void,
+  delayMs: number,
+): { trigger: () => void; cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    trigger() {
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        fn();
+      }, delayMs);
+    },
+    cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
+
 const initialSnapshot: AppSnapshot = {
   ready: false,
   demo: !isExtensionContext(),
@@ -292,15 +333,36 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async refresh() {
-    const now = Date.now();
-    const store = activeStore();
-    const data = await store.load();
-    const trackingState = await store.loadTrackingState();
-    // The locale must be current before the snapshot is published: every
-    // component re-renders from it and reads strings through t().
-    const locale = await applyLocale(data.settings.language);
-    set(deriveSnapshot(data, now, trackingState, locale));
-    applyTheme(data.settings.theme);
+    const seq = ++refreshSeq;
+    const run = (async () => {
+      const now = Date.now();
+      const store = activeStore();
+      const data = await store.load();
+      const trackingState = await store.loadTrackingState();
+      // The locale must be current before the snapshot is published: every
+      // component re-renders from it and reads strings through t().
+      const locale = await applyLocale(data.settings.language);
+      // Last request wins: a refresh that started earlier but finished later
+      // (it waited on a language pack, say) must not publish older data.
+      if (seq !== refreshSeq) return;
+      set(deriveSnapshot(data, now, trackingState, locale));
+      applyTheme(data.settings.theme);
+    })();
+    latestRefresh = run;
+    await run;
+    // Superseded: resolve once the snapshot that counts is published.
+    if (seq !== refreshSeq) await latestRefresh;
+  },
+
+  watch() {
+    const refresh = coalesce(() => void get().refresh(), LIVE_REFRESH_DELAY_MS);
+    const minute = setInterval(refresh.trigger, 60_000);
+    const stopListening = onStoredDataChanged(refresh.trigger);
+    return () => {
+      clearInterval(minute);
+      stopListening();
+      refresh.cancel();
+    };
   },
 
   async requestFlush() {

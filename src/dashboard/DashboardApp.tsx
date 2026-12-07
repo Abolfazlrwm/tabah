@@ -44,8 +44,7 @@ export default function DashboardApp() {
   useEffect(() => {
     void snap.init();
     void snap.requestFlush();
-    const interval = setInterval(() => void snap.refresh(), 60_000);
-    return () => clearInterval(interval);
+    return snap.watch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

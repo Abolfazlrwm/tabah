@@ -6,6 +6,7 @@
  */
 
 import type { WorkerMessage } from '../core/types';
+import { DATA_KEY } from '../core/storage';
 
 /** True when running inside a real extension context (popup/dashboard/SW). */
 export function isExtensionContext(): boolean {
@@ -24,6 +25,20 @@ export async function openDashboard(): Promise<void> {
     return;
   }
   await chrome.tabs.create({ url });
+}
+
+/**
+ * Call `listener` whenever the stored usage data changes — written by the
+ * service worker or by another open page. Returns the unsubscribe; a no-op
+ * outside the extension (preview mode has no shared storage).
+ */
+export function onStoredDataChanged(listener: () => void): () => void {
+  if (!isExtensionContext() || !chrome.storage?.onChanged) return () => undefined;
+  const handler = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'local' && DATA_KEY in changes) listener();
+  };
+  chrome.storage.onChanged.addListener(handler);
+  return () => chrome.storage.onChanged.removeListener(handler);
 }
 
 /** Send a typed message to the background worker; resolves with its reply. */

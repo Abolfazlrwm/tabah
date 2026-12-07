@@ -43,7 +43,7 @@ flowchart LR
     TR --> GAM["post-flush hook →<br/>runGamification → notifications"]
 ```
 
-The popup and dashboard do **not** message the service worker to read data — they read `chrome.storage.local` directly and subscribe to `storage.onChanged`. The messaging protocol (`WorkerMessage`) carries only `flush` and `achievementSeen`; anything else is rejected.
+The popup and dashboard do **not** message the service worker to read data — they read `chrome.storage.local` directly and re-derive whenever the stored data changes (`storage.onChanged`, a burst of writes coalesced into one refresh) and once a minute, so midnight rolls over even while nothing is written. Refreshes are last-request-wins: an older read that finishes late never publishes over a newer one. The messaging protocol (`WorkerMessage`) carries only `flush` and `achievementSeen`; anything else is rejected.
 
 ---
 

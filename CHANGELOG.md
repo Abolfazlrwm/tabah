@@ -4,6 +4,8 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.12.0] — 2026-12-07
+
 ### Added
 - **Hour by hour.** A heatmap on the Insights tab shows when you are online: average active time for every weekday and hour over the last four weeks, with your prime time called out. Time is now recorded per local hour for each site; days recorded before this version have no hourly data and are left out of the averages rather than counted as empty. Persian reads the hours right to left.
 

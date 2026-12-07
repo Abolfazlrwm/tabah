@@ -30,5 +30,5 @@ npx serve landing
 ## Notes
 
 - `vercel.json` adds security headers and asset caching; it is ignored by non-Vercel hosts.
-- Screenshots and the banner live in `landing/assets/` — keep the folder together when copying.
+- Screenshots and the banner live in `landing/assets/` — keep the folder together when copying. The screenshots, the Web Store frames (`assets/store/`, Persian set in `assets/store/fa/`) and the social preview are generated from the real build: `npm run build && npm run screenshots` in the repository root.
 - After deploying, add the URL to the README's ecosystem links and to the repository homepage if you prefer it over the GitHub Pages demo.

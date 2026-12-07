@@ -4,6 +4,37 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- **Persian (فارسی) interface.** The popup, the dashboard, notifications and the toolbar tooltip all speak Persian, with a real right-to-left layout, Persian digits, Solar Hijri dates and Saturday-first weeks. Charts mirror too, so time reads right to left. The language follows the browser; Settings → Appearance → Language overrides it.
+- **Roasts written for Persian readers**, not translated line by line, with their own jokes for the sites Persian users actually open: Aparat, Digikala, Divar, Torob, Telegram, Eitaa, Filimo, Namava, Varzesh3 and more. The mascot, achievements and daily challenges speak Persian too.
+- **A bundled Persian typeface** (Vazirmatn, SIL Open Font License): works offline, ships only the Arabic-script subset, and is fetched only by pages that show Persian.
+- Chrome itself shows the extension's description and toolbar tooltip in Persian on Persian browsers (`_locales/`).
+- English roasts for shopping sites (Amazon, eBay, AliExpress, Etsy).
+
+### Changed
+- English users download nothing extra: Persian text is a separate chunk loaded only in Persian sessions, and the sample data behind the web preview has left the extension's main bundle.
+- Headline durations set their units small (6h 43m), so long values stay on one line in either language.
+- Import errors, export results and every status message are translated, and counts use real plurals ("1 day", "3 days") instead of "day(s)".
+- Toolchain: Vite 8, Vitest 5 and React plugin 6; `npm audit` reports 0 vulnerabilities (was 11). Development needs Node 20.19+.
+
+### Fixed
+- **The weekly roast quoted today's total as the week's**, and named today's top site as the week's. It now uses the trailing week's own total and top site.
+- **Netflix was roasted as X/Twitter.** Any host containing "x.com" (`netflix.com`, `dropbox.com`) matched the X jokes; site matching now compares whole hostname labels.
+- A difference from yesterday lost its minus sign — in the popup ("15m vs yesterday" when you were under) and in the roast.
+- The week-average tile took its arrow and sign from the comparison with *yesterday* while showing the difference from the week average.
+- The mascot quoted fixed numbers ("It is 3 AM", "Six hours?!") whatever the real hour or total; it now uses the real ones.
+- With the toolbar count turned off, the icon's tooltip froze at the first time it showed.
+- English plural slips such as "1 visits" and "1 times".
+
+### Performance
+- `Intl` number, date and plural formatters are created once and reused. Rendering every roast template in both languages went from 10.1 s to 1.1 s; dashboard renders, which format hundreds of numbers, benefit the same way.
+
+### Internal
+- Challenge and achievement definitions now hold only logic; their display text lives next to its translation, so the service worker no longer bundles descriptions it never shows.
+- Gamification no longer imports from the background tracker, and the store hands components a fully typed roast context.
+- Removed dead code: an import error that could never fire, unused re-exports and a superseded display helper.
+- New tests cover dictionary completeness, Persian roasts (including the no-invented-numbers rule), the lazy language pack and its failure path, and a regression test for each fix above. The real-browser smoke test switches the UI to Persian through Settings, and the accessibility audit covers the Persian right-to-left screens.
+
 ## [1.9.0] — 2026-12-06
 
 ### Added

@@ -9,7 +9,7 @@ Everything the Web Store dashboard asks for, in one place, prepared from the rea
 | Name | `TABAH!` — must stay identical to `manifest.json` → `"name": "TABAH!"` |
 | Version | comes from the manifest; set by the release pipeline, never by hand |
 | Category | Productivity |
-| Languages | English (the UI is English-only for now; no `_locales/` bundles, so the manifest carries no `default_locale`) |
+| Languages | English and Persian. The UI follows the browser language (or the choice in Settings → Appearance); Chrome-facing text — the description and the toolbar tooltip — comes from `_locales/en` and `_locales/fa`, with `default_locale: "en"` |
 | Manifest key limits | `minimum_chrome_version: 110` → store minimum OS support is unaffected |
 
 ## 2. Summary (≤ 132 characters — currently 117)
@@ -37,12 +37,52 @@ and rankings, and a roast written from your own numbers.
   reward balance, not binging
 • Exclude any site and erase its history; export or import your data
 • Light and dark themes
+• English and Persian (فارسی) — right-to-left layout, Persian digits,
+  Solar Hijri dates and roasts written for Persian readers
 
 Private by design: TABAH! stores only hostnames and times, never page
 content or full URLs. It has no host permissions, makes no network
 requests and has no account or server. Uninstall it and the data is gone.
 
 Manifest V3 · open source (MIT) · github.com/Abolfazlrwm/tabah
+```
+
+## 3a. Persian listing (fa)
+
+The Web Store accepts a separate listing per language; Persian users see this one.
+
+Summary (≤ 132 characters):
+
+```
+مرورگرت می‌داند امروز چه کردی. ردیاب بامزه و حریم‌خصوصی‌محورِ وب‌گردی، با تیکه، امتیاز و یک شخصیت کوچک. کاملاً محلی.
+```
+
+Description:
+
+```
+مرورگرت می‌داند امروز چه کردی — و حالا به خودت هم می‌گوید.
+
+TABAH! اندازه می‌گیرد چقدر وقتت در هر سایت می‌گذرد و آن را نشانت می‌دهد:
+کارنامه‌ی یک‌صفحه‌ای در پنجره‌ی افزونه، داشبورد کامل با سابقه و رتبه‌بندی،
+و تیکه‌ای که از روی عددهای واقعی خودت نوشته می‌شود.
+
+• ثبت صادقانه — فقط تبی که جلوی چشمت است حساب می‌شود؛ وقتی پشت سیستم
+  نیستی متوقف می‌شود، ویدیویی را که واقعاً تماشا می‌کنی می‌شمارد، و خواب
+  یا ری‌استارت را وب‌گردی حساب نمی‌کند
+• سقف روزانه — برای هر سایت سهمیه بگذار و وقتی رد شد یک بار خبر بگیر
+• زمان امروز روی آیکون افزونه
+• داشبورد — سابقه‌ی روزانه، رتبه‌بندی سایت‌ها، ریتم هفته، روزهای پیاپی
+• تیکه در سه شدت، یک جغد پیکسلی، امتیاز و دستاوردهایی که به تعادل جایزه
+  می‌دهند، نه به زیاده‌روی
+• هر سایتی را مستثنا کن و سابقه‌اش را پاک کن؛ از داده‌هایت خروجی بگیر یا وارد کن
+• پوسته‌ی تیره و روشن
+• فارسی و انگلیسی — چیدمان راست‌به‌چپ، اعداد فارسی و تاریخ شمسی
+
+حریم خصوصی از پایه: TABAH! فقط نام سایت و زمان را نگه می‌دارد، هرگز محتوای
+صفحه یا آدرس کامل را. هیچ دسترسی به سایت‌ها ندارد، هیچ درخواست شبکه‌ای
+نمی‌فرستد و حساب کاربری یا سروری ندارد. حذفش کنی، داده‌ها هم با آن می‌روند.
+
+Manifest V3 · متن‌باز (MIT) · github.com/Abolfazlrwm/tabah
 ```
 
 ## 4. Screenshots (1280×800 — the store's required size)

@@ -14,9 +14,10 @@
 
 - [ ] `npm run typecheck` passes (strict, no emit)
 - [ ] `npm run lint` passes
-- [ ] `npm run test` passes — all 137+ tests green
+- [ ] `npm run test` passes (and `npm run test:coverage` keeps every per-file floor)
 - [ ] `npm run build && npm run verify` passes (dist/ is valid and self-contained)
-- [ ] New user-facing strings stay centralized in one module
+- [ ] New user-facing text is in `src/i18n/en.ts` **and** `src/i18n/fa.ts` (no literals in components)
+- [ ] UI changes checked in both languages (Persian is right-to-left) and both themes
 - [ ] Privacy unchanged: hostnames only, everything stays in `chrome.storage.local`,
       no new permissions, no remote code
 

@@ -4,6 +4,8 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-12-07
+
 A careful review of the whole product: every fix below was reproduced first and is pinned by a test that fails without it.
 
 ### Fixed

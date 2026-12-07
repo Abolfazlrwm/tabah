@@ -4,6 +4,17 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- **Hour by hour.** A heatmap on the Insights tab shows when you are online: average active time for every weekday and hour over the last four weeks, with your prime time called out. Time is now recorded per local hour for each site; days recorded before this version have no hourly data and are left out of the averages rather than counted as empty. Persian reads the hours right to left.
+
+### Fixed
+- Demo data listed a site called "stack overflow" — not a hostname, so it would not have survived a real import.
+
+### Internal
+- Hour buckets follow the same rules as the rest of a day: never more than the site's time (the tracker keeps them equal, idle retraction shrinks both, the sanitizer drops buckets that do not fit), the repeated DST fall-back hour is one bucket, a merge import takes the hours of whichever side's time it keeps, and erasing a site erases its hours.
+- The accessibility audit now covers the Insights tab with a drawn heatmap, in English and Persian.
+- Bundle budgets raised with measurements: service worker 12 → 13 KB (11.9 → 12.2 KB gz), shared chunk 75 → 76 KB (74.3 → 74.9 KB gz).
+
 ## [1.11.0] — 2026-12-07
 
 A careful review of the whole product: every fix below was reproduced first and is pinned by a test that fails without it.

@@ -44,7 +44,7 @@ Screenshots use the demo's sample data. The installed extension only ever shows 
 
 **Daily limits.** Give a site a budget ("YouTube: 1 hour a day"). You get one heads-up when you cross it, and the popup shows how close you are. Nothing gets blocked; you're an adult.
 
-**At a glance.** Today's total sits on the toolbar icon. The popup is a one-screen report card; the dashboard has daily history, per-site rankings, weekday rhythm and streaks.
+**At a glance.** Today's total sits on the toolbar icon. The popup is a one-screen report card; the dashboard has daily history, per-site rankings, weekday rhythm, an hour-by-hour heatmap of when you're online, and streaks.
 
 **Roasts from real data.** Every number in a joke comes from your stats. Pick gentle, savage or nuclear.
 
@@ -120,7 +120,7 @@ Built with React 18, TypeScript, Tailwind CSS, Zustand, Recharts and Vite. Teste
 
 - [x] Persian UI, right to left
 - [ ] More languages
-- [ ] Hour-by-hour heatmap
+- [x] Hour-by-hour heatmap
 - [ ] Focus sessions with a timer
 - [ ] Firefox version
 

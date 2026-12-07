@@ -85,7 +85,8 @@ Two keys in `chrome.storage.local`:
 | --- | --- | --- |
 | `version` | number | Schema version, migrated on load |
 | `days` | `Record<YYYY-MM-DD, DayStats>` | `totalMs`, `visitCount`, `byDomain` |
-| `days[].byDomain[]` | `DomainStats` | Bare hostname (never a full URL), `ms`, `visits`, `firstVisit`, `lastVisit` |
+| `days[].byDomain[]` | `DomainStats` | Bare hostname (never a full URL), `ms`, `visits`, `firstVisit`, `lastVisit`, optional `hours` |
+| `days[].byDomain[].hours` | `Record<"0"…"23", number>` | Active ms per local hour, only hours with time (added in v1.12; older days have none). Kept per site so erasing a site erases its hours. The tracker keeps Σ`hours` = `ms`; on load, buckets that sum past `ms` are dropped whole. A DST fall-back hour can hold up to 2h |
 | `profile` | `Profile` | XP, achievements (with `seen` flags), streak (`current`/`best`/`lastActiveDay`), daily challenges |
 | `settings` | `Settings` | trackingEnabled, excludedSites, roastIntensity (`gentle`/`savage`/`nuclear`), achievementNotifications, theme |
 | `meta` | `Meta` | installedAt, lastWriteAt, importedAt |
@@ -179,13 +180,13 @@ node scripts/verify-build.mjs   # manifest ↔ assets ↔ self-contained SW vali
 node scripts/pack-zip.mjs       # dist/ → release/tabah-v<version>.zip
 ```
 
-CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scoped to `src/`, per-file floors enforced) → build → verify → runtime dependency audit → bundle budget, then a real-browser job: smoke (English, then Persian switched through the real Settings control) → axe audit (popup, dashboard and Settings in both themes, plus the Persian right-to-left surfaces) → end-to-end tracking (`scripts/e2e.mjs`). Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
+CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scoped to `src/`, per-file floors enforced) → build → verify → runtime dependency audit → bundle budget, then a real-browser job: smoke (English, then Persian switched through the real Settings control) → axe audit (popup, dashboard, Settings and Insights with a seeded heatmap, in both themes, plus the Persian right-to-left surfaces) → end-to-end tracking (`scripts/e2e.mjs`). Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
 
 ---
 
 ## Testing map
 
-The suite is 461 tests across 26 files (`tests/`), plus three real-browser scripts:
+The suite is 490 tests across 27 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
@@ -197,6 +198,7 @@ The suite is 461 tests across 26 files (`tests/`), plus three real-browser scrip
 | `urls.test.ts` · `hostnames.test.ts` | Hostname extraction, exclusions, recording ↔ storage hostname agreement |
 | `storage.test.ts` · `migrations.test.ts` | Load/validate/migrate, schema upgrades, fault isolation |
 | `aggregations.test.ts` | Daily/weekly/monthly roll-ups |
+| `hourly.test.ts` | Hour buckets: splitting at the hour, tracker credit and idle retraction, sanitizer, export/merge/erase, the weekday × hour rhythm, demo data |
 | `gamification.test.ts` | XP, challenges, streaks, achievements |
 | `roast.test.ts` · `roast-templates.test.ts` | Roast generation and honesty (numbers come from the data), every template rendered at every intensity in both languages |
 | `i18n.test.tsx` | Dictionary completeness and placeholders, plurals, Persian digits, Solar Hijri dates, week order, `tx()` |
@@ -207,7 +209,7 @@ The suite is 461 tests across 26 files (`tests/`), plus three real-browser scrip
 | `features-v19.test.ts` | Daily limits, toolbar badge format, media-aware presence |
 | `perf.test.ts` | Latency budgets on 400 days × 100 domains |
 | `ui.test.tsx` | Mascot, favicon fallback and store rendering (jsdom + testing-library) |
-| `dashboard-tabs.test.tsx` | The real Websites and Settings tabs: daily-only roasts, period switcher state, re-picking and unreadable import files |
+| `dashboard-tabs.test.tsx` | The real Websites and Settings tabs: daily-only roasts, period switcher state, re-picking and unreadable import files; the hour-by-hour heatmap and its empty state |
 | `live-refresh.test.ts` | Live pages: coalesced storage-change refreshes, the minute tick, last-request-wins refreshes |
 
 Real browser (`npm run build` first): `npm run smoke` (the artifact loads), `npm run a11y` (axe, WCAG 2.x A/AA), `npm run e2e` (browsing becomes stored stats; exclude & erase works). Set `PW_CHANNEL=msedge` to use an installed browser instead of Playwright's Chromium.

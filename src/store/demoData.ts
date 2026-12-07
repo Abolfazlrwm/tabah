@@ -40,7 +40,63 @@ const WEEK_PATTERN: number[][] = [
   [24, 16, 18, 61, 52, 8, 44],
 ];
 
-const MISC = ['netflix.com', 'stack overflow', 'notion.so', 'spotify.com', 'twitch.tv'];
+const MISC = ['netflix.com', 'stackoverflow.com', 'notion.so', 'spotify.com', 'twitch.tv'];
+
+/** Relative activity per local hour: office hours, then a long evening. */
+const WORKDAY_HOURS = [
+  0.3, 0.1, 0, 0, 0, 0, 0, 0.3, 0.8, 1.4, 1.6, 1.5, 1.1, 1.3, 1.5, 1.4, 1.2, 0.9, 0.7, 1, 1.5, 1.8,
+  1.6, 0.9,
+];
+/** Weekends start late and run later. */
+const WEEKEND_HOURS = [
+  0.8, 0.4, 0.1, 0, 0, 0, 0, 0, 0, 0.3, 0.7, 1, 1.1, 1, 0.9, 1, 1.1, 1, 0.9, 1.2, 1.5, 1.9, 1.9,
+  1.4,
+];
+const WORK_SITES = new Set([
+  'github.com',
+  'mail.google.com',
+  'chat.openai.com',
+  'figma.com',
+  'notion.so',
+  'stackoverflow.com',
+]);
+
+/** Hours in the order a site fills them: work sites around midday, the rest around 9 PM. */
+function hourPreference(domain: string): number[] {
+  const center = WORK_SITES.has(domain) ? 13 : 21;
+  const distance = (hour: number) =>
+    Math.min(Math.abs(hour - center), 24 - Math.abs(hour - center));
+  return Array.from({ length: 24 }, (_, hour) => hour).sort((a, b) => distance(a) - distance(b));
+}
+
+/**
+ * Spread a finished day over local hours: the day's total follows the
+ * weekday/weekend curve, and sites fill those hours in their preferred
+ * order — so every site's hours add up exactly to its time.
+ */
+function addDemoHours(day: DayStats): void {
+  const weekday = new Date(dayStart(day.date)).getDay();
+  const weights = weekday === 0 || weekday === 6 ? WEEKEND_HOURS : WORKDAY_HOURS;
+  const weightSum = weights.reduce((sum, w) => sum + w, 0);
+  const capacity = weights.map((w) => Math.floor((day.totalMs * w) / weightSum));
+  const peakHour = weights.indexOf(Math.max(...weights));
+  capacity[peakHour]! += day.totalMs - capacity.reduce((sum, ms) => sum + ms, 0);
+  const sites = Object.values(day.byDomain).sort(
+    (a, b) => Number(WORK_SITES.has(b.domain)) - Number(WORK_SITES.has(a.domain)),
+  );
+  for (const site of sites) {
+    let left = site.ms;
+    site.hours = {};
+    for (const hour of hourPreference(site.domain)) {
+      const take = Math.min(left, capacity[hour]!);
+      if (take <= 0) continue;
+      site.hours[String(hour)] = take;
+      capacity[hour]! -= take;
+      left -= take;
+      if (left === 0) break;
+    }
+  }
+}
 
 function buildDay(dateKey: string, sites: SiteSeed[]): DayStats {
   const dayStartMs = dayStart(dateKey) + 9 * MS.hour;
@@ -95,6 +151,8 @@ export function buildDemoData(now: number = Date.now()): TabahData {
       visits: Math.max(2, Math.round(miscMinutes / 7)),
     });
     days[key] = buildDay(key, sites);
+    // Past days only: today's hours would have to stop at the current hour.
+    addDemoHours(days[key]);
   }
 
   const profile = defaultProfile();

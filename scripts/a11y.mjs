@@ -8,6 +8,7 @@
  *   3. the dashboard overview flipped to the light theme (the same
  *      `theme-light` class the store's real toggle applies),
  *   4. the Settings tab in both themes (forms, dialogs, live status text),
+ *      and the Insights tab with a seeded hour-by-hour heatmap,
  *   5. the popup, overview and Settings again in Persian — right-to-left,
  *      Persian font — after switching the language through the real control.
  *
@@ -67,7 +68,42 @@ try {
   if (!sw) throw new Error('no MV3 service worker — cannot audit');
   const extensionId = new URL(sw.url()).host;
 
-  async function audit(label, url, { light = false, tab = null, dir = 'ltr' } = {}) {
+  /**
+   * Give the Insights heatmap something to draw: one finished day with hourly
+   * data, written through the extension's own storage. The worker may write
+   * concurrently (tab events flush the tracker), so callers verify the
+   * heatmap actually rendered and seed again if a write raced this one.
+   */
+  async function seedHourlyRhythm(page) {
+    await page.evaluate(async () => {
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const pad = (n) => String(n).padStart(2, '0');
+      const key = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+      const hour = 3_600_000;
+      const stored = (await chrome.storage.local.get('tabah:data'))['tabah:data'];
+      const data = stored && typeof stored === 'object' ? stored : { version: 1, days: {} };
+      data.days = data.days || {};
+      data.days[key] = {
+        date: key,
+        totalMs: 3 * hour,
+        visitCount: 3,
+        byDomain: {
+          'docs.example.com': {
+            domain: 'docs.example.com',
+            ms: 3 * hour,
+            visits: 3,
+            firstVisit: yesterday.getTime(),
+            lastVisit: yesterday.getTime(),
+            hours: { 9: hour, 10: hour / 2, 21: hour * 1.5 },
+          },
+        },
+      };
+      await chrome.storage.local.set({ 'tabah:data': data });
+    });
+  }
+
+  async function audit(label, url, { light = false, tab = null, dir = 'ltr', heatmap = false } = {}) {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
     // Audit the layout the label claims: wait for the stored language to apply.
@@ -76,6 +112,15 @@ try {
       // Navigate like a user: the dashboard nav exposes each section by name.
       await page.getByRole('button', { name: tab, exact: true }).first().click();
       await page.waitForTimeout(150);
+    }
+    if (heatmap) {
+      // Audit the drawn heatmap, not its empty state.
+      const map = page.locator('[role="img"][aria-label]').filter({ has: page.locator('span[title]') });
+      for (let attempt = 0; (await map.count()) === 0; attempt++) {
+        if (attempt === 3) throw new Error(`${label}: the hour-by-hour heatmap never rendered`);
+        await seedHourlyRhythm(page);
+        await page.waitForTimeout(400); // the live store refresh coalesces writes for 250ms
+      }
     }
     if (light) {
       // flip the theme the same way the app's real toggle does (store → classList)
@@ -119,6 +164,10 @@ try {
   await audit('dashboard overview (dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`);
   await audit('dashboard overview (light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, { light: true });
   await audit('dashboard settings (dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`, { tab: 'Settings' });
+  await audit('dashboard insights (dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
+    tab: 'Insights',
+    heatmap: true,
+  });
   await audit('dashboard settings (light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
     light: true,
     tab: 'Settings',
@@ -140,6 +189,12 @@ try {
     dir: 'rtl',
     light: true,
     tab: 'تنظیمات',
+  });
+  await audit('dashboard insights (Persian, light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
+    dir: 'rtl',
+    light: true,
+    tab: 'تحلیل‌ها',
+    heatmap: true,
   });
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);

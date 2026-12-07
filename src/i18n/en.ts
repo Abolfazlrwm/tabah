@@ -157,6 +157,18 @@ export const en = {
   'insights.heatNote': 'Last 7 days — darker means longer. (Red = 6h+, we need to talk.)',
   'insights.rhythm': 'Weekly rhythm',
   'insights.rhythmHint': 'Average usage per weekday (last 14 days)',
+  'insights.hours': 'Hour by hour',
+  'insights.hoursHint': 'Average active time per weekday and hour (last 4 weeks)',
+  'insights.hoursEmpty':
+    'Your hourly rhythm starts today — check back after a few days of browsing.',
+  'insights.hoursPeak': 'Prime time: {day} around {hour} — {time} on average.',
+  'insights.hoursEarly_one': 'Based on {count} day so far.',
+  'insights.hoursEarly_other': 'Based on {count} days so far.',
+  'insights.hoursAria':
+    'Heatmap of average browsing time by weekday and hour. Busiest: {day} around {hour}, {time} on average.',
+  'insights.hoursCell': '{day}, {hour}: {time}',
+  'insights.hoursLess': 'Less',
+  'insights.hoursMore': 'More',
   'insights.focus': 'Focus profile',
   'insights.focusHint': 'How concentrated your week is',
   'insights.topShare': 'Top site share',

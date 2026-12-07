@@ -119,3 +119,47 @@ export function topDomain(day: DayStats | null | undefined): DomainUsage | null 
     share: day.totalMs > 0 ? top.ms / day.totalMs : 0,
   };
 }
+
+/** When the user is online, by weekday and local hour. */
+export interface HourlyRhythm {
+  /** Average active ms per [weekday (0 = Sunday)][hour 0–23], over days with hourly data. */
+  grid: number[][];
+  /** Days with hourly data in the window. */
+  coveredDays: number;
+  /** The busiest weekday-hour on average, or null without hourly data. */
+  peak: { weekday: number; hour: number; ms: number } | null;
+}
+
+/**
+ * Average time per weekday and hour across `keys`. Only days that carry
+ * hourly data count — days recorded before hourly accounting existed would
+ * otherwise read as empty hours and drag every average down.
+ */
+export function hourlyRhythm(days: Record<string, DayStats>, keys: string[]): HourlyRhythm {
+  const sums = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+  const counts = new Array<number>(7).fill(0);
+  let coveredDays = 0;
+  for (const key of keys) {
+    const day = days[key];
+    if (!day) continue;
+    const sites = Object.values(day.byDomain).filter((site) => site.hours);
+    if (sites.length === 0) continue;
+    const weekday = new Date(dayStart(key)).getDay();
+    counts[weekday]! += 1;
+    coveredDays += 1;
+    for (const site of sites) {
+      for (const [hour, ms] of Object.entries(site.hours ?? {})) {
+        sums[weekday]![Number(hour)]! += ms;
+      }
+    }
+  }
+  let peak: HourlyRhythm['peak'] = null;
+  const grid = sums.map((row, weekday) =>
+    row.map((total, hour) => {
+      const avg = counts[weekday]! > 0 ? total / counts[weekday]! : 0;
+      if (avg > 0 && (!peak || avg > peak.ms)) peak = { weekday, hour, ms: avg };
+      return avg;
+    }),
+  );
+  return { grid, coveredDays, peak };
+}

@@ -96,6 +96,19 @@ if (!existsSync(manifestPath)) {
   if ((manifest.host_permissions ?? []).length > 0) {
     fail('host_permissions must be empty (privacy requirement)');
   }
+  // Security floor for the extension pages: only our own scripts, no
+  // plugins, no <base> rewriting, no form posts, no framing.
+  const csp = manifest.content_security_policy?.extension_pages ?? '';
+  for (const directive of [
+    "script-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ]) {
+    if (!csp.includes(directive)) fail(`extension_pages CSP must include ${directive}`);
+  }
+  if (/unsafe-(eval|inline)|https?:|\*/.test(csp)) fail(`extension_pages CSP is too loose: ${csp}`);
 }
 
 // 3. background self-contained

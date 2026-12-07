@@ -5,7 +5,9 @@
  */
 
 import { describe, expect, it, beforeEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
+import { vi } from 'vitest';
+import { DomainFavicon } from '../src/components/ui';
 import { MASCOT_MOODS, Mascot, moodLabel } from '../src/components/Mascot';
 import { useAppStore } from '../src/store/useAppStore';
 import { buildDemoData } from '../src/store/demoData';
@@ -121,5 +123,36 @@ describe('app store (demo mode)', () => {
     expect(snap.today?.totalMs ?? 0).toBe(0);
     expect(snap.profile.xp).toBe(0);
     expect(snap.settings.excludedSites).toContain('keep.me');
+  });
+});
+
+describe('DomainFavicon', () => {
+  it('outside the extension shows the letter avatar', () => {
+    const { container } = render(<DomainFavicon domain="github.com" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toBe('G');
+  });
+
+  it('a favicon that fails to load falls back to the letter, rendered by React', () => {
+    vi.stubGlobal('chrome', { runtime: { getURL: (path: string) => `chrome-extension://id${path}` } });
+    try {
+      const { container } = render(<DomainFavicon domain="github.com" />);
+      const img = container.querySelector('img');
+      expect(img?.getAttribute('src')).toContain('pageUrl=https%3A%2F%2Fgithub.com');
+      fireEvent.error(img!);
+      // Regression: the fallback was injected with insertAdjacentHTML.
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.textContent).toBe('G');
+      fireEvent.error(container); // no duplicate avatars on repeated errors
+      expect(container.textContent).toBe('G');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('takes the first character, not half of a surrogate pair', () => {
+    // 𝕏 (U+1D54F) is outside the Basic Multilingual Plane.
+    const { container } = render(<DomainFavicon domain="xn--971h.com" />);
+    expect(container.textContent).toBe('𝕏');
   });
 });

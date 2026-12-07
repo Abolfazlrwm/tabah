@@ -26,6 +26,26 @@ export default tseslint.config(
     },
   },
   {
+    // Product code renders through React only: HTML sinks are how XSS gets in.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...['innerHTML', 'outerHTML', 'insertAdjacentHTML'].map((property) => ({
+          property,
+          message: 'Render with React instead: HTML sinks are banned in src/ (XSS).',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'Render with React instead: HTML sinks are banned in src/ (XSS).',
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.{js,mjs}', 'tests/**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.webextensions, ...globals.node },

@@ -7,6 +7,7 @@
  * CSS (idle bob + blink) for a lightweight gaming feel.
  */
 
+import { t, type MessageKey } from '../i18n';
 import { useMemo } from 'react';
 import type { MascotMood } from '../core/types';
 
@@ -284,7 +285,7 @@ export function Mascot({
         height={size}
         shapeRendering="crispEdges"
         role="img"
-        aria-label={`Mascot feeling ${mood}`}
+        aria-label={t('mascot.label', { mood: moodLabel(mood) })}
       >
         {rects.map((r, i) =>
           r.eye && animated ? (
@@ -310,14 +311,10 @@ export function Mascot({
   );
 }
 
-/** Emoji-ish label used next to mood lines in text-heavy contexts. */
-export const MOOD_LABELS: Record<MascotMood, string> = {
-  idle: 'chilling',
-  happy: 'delighted',
-  neutral: 'watching',
-  judging: 'judging you',
-  shocked: 'shocked',
-  sleepy: 'very sleepy',
-  celebrate: 'celebrating',
-  sad: 'bummed out',
-};
+/** Every mood the mascot can draw. */
+export const MASCOT_MOODS = Object.keys(FACES) as MascotMood[];
+
+/** Localized label for a mascot mood ("judging you"). */
+export function moodLabel(mood: MascotMood): string {
+  return t(`mood.${FACES[mood] ? mood : 'idle'}` as MessageKey);
+}

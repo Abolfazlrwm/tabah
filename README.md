@@ -47,6 +47,8 @@ Screenshots use the demo's sample data. The installed extension only ever shows 
 
 **Yours, and only yours.** Only hostnames are stored — never full URLs, page content or anything you type. Exclude a site (paste a link or type a domain) and optionally erase its history. Export and import your data as JSON.
 
+**English and Persian.** The interface follows your browser's language, or pick one in Settings. Persian gets a proper right-to-left layout, Persian digits, Solar Hijri dates, a Saturday-first week and roasts written for Persian readers — including the sites they actually use.
+
 ## Install
 
 **From a release (no build):** download `tabah-v*.zip` from the [latest release](https://github.com/Abolfazlrwm/tabah/releases/latest), unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
@@ -93,6 +95,8 @@ No host permissions, no content scripts, no remote code.
 
 **How do I delete everything?** Settings → *Reset all usage data*, or remove the extension.
 
+**How do I switch the language?** Settings → *Appearance* → *Language*. *Automatic* follows the browser.
+
 ## Development
 
 ```bash
@@ -109,7 +113,8 @@ Built with React 18, TypeScript, Tailwind CSS, Zustand, Recharts and Vite. Teste
 
 ## Roadmap
 
-- [ ] Persian and other languages in the UI
+- [x] Persian UI, right to left
+- [ ] More languages
 - [ ] Hour-by-hour heatmap
 - [ ] Focus sessions with a timer
 - [ ] Firefox version

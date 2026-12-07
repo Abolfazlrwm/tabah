@@ -8,7 +8,7 @@
  */
 
 import type { ExportBundle, ImportMode, ImportPreview, TabahData } from './types';
-import { migrateData, sanitizeDay, validateData } from './storage';
+import { migrateData, sanitizeDay } from './storage';
 import { dayStart } from './time';
 
 /** 5 MB — far beyond any real export. Exported so the UI can reject before reading. */
@@ -48,25 +48,25 @@ export function buildImportPreview(raw: string): ImportPreview {
     importedVersion: null,
   };
   if (raw.length > MAX_IMPORT_BYTES) {
-    return { ...empty, error: 'File is too large to be a TABAH! export.' };
+    return { ...empty, error: 'File is too large to be a TABAH! export.', errorCode: 'tooLarge' };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { ...empty, error: 'Not a valid JSON file.' };
+    return { ...empty, error: 'Not a valid JSON file.', errorCode: 'notJson' };
   }
   if (typeof parsed !== 'object' || parsed === null) {
-    return { ...empty, error: 'Unexpected file structure.' };
+    return { ...empty, error: 'Unexpected file structure.', errorCode: 'badStructure' };
   }
   const obj = parsed as Record<string, unknown>;
   if (obj['app'] !== 'tabah') {
-    return { ...empty, error: 'This file was not exported by TABAH!.' };
+    return { ...empty, error: 'This file was not exported by TABAH!', errorCode: 'notTabah' };
   }
   const version = typeof obj['version'] === 'number' ? obj['version'] : null;
   const daysRaw = obj['days'];
   if (typeof daysRaw !== 'object' || daysRaw === null) {
-    return { ...empty, error: 'Missing usage data.' };
+    return { ...empty, error: 'Missing usage data.', errorCode: 'noDays' };
   }
 
   const days: NonNullable<ExportBundle['days']> = {};
@@ -75,13 +75,23 @@ export function buildImportPreview(raw: string): ImportPreview {
   let maxDate: string | null = null;
   for (const [key, value] of Object.entries(daysRaw as Record<string, unknown>)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) {
-      return { ...empty, error: `Invalid day key in export: "${key}".` };
+      return {
+        ...empty,
+        error: `Invalid day key in export: "${key}".`,
+        errorCode: 'badDayKey',
+        errorDetail: key,
+      };
     }
     const day = sanitizeDay(value, key);
     // Unusable OR content-less entries (garbage repaired to zeros) are
     // rejected outright — imports must carry real data, not phantom days.
     if (!day || (day.totalMs <= 0 && day.visitCount <= 0)) {
-      return { ...empty, error: `Invalid or empty usage data for ${key}.` };
+      return {
+        ...empty,
+        error: `Invalid or empty usage data for ${key}.`,
+        errorCode: 'badDay',
+        errorDetail: key,
+      };
     }
     days[key] = day;
     totalMs += day.totalMs;
@@ -89,15 +99,8 @@ export function buildImportPreview(raw: string): ImportPreview {
     if (maxDate === null || key > maxDate) maxDate = key;
   }
 
-  const validated = validateData({
-    version: version ?? 0,
-    days,
-    profile: obj['profile'],
-    settings: obj['settings'],
-    meta: { installedAt: 0, lastWriteAt: 0 },
-  });
-  if (!validated) return { ...empty, error: 'Profile or settings data is corrupted.' };
-
+  // Profile and settings are not checked here: they are always repaired to
+  // known shapes on the apply path (sanitizeExportBundle), never rejected.
   return {
     valid: true,
     dayCount: Object.keys(days).length,

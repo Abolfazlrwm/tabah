@@ -9,7 +9,10 @@
  *   4. neither page logs an uncaught error,
  *   5. both pages load inside their time budget — a slow page is a broken
  *      page (generous ceilings: they catch catastrophic regressions, not
- *      runner jitter).
+ *      runner jitter),
+ *   6. switching to Persian through the real Settings control turns both
+ *      pages right-to-left, loads the bundled Persian font, and leaves no
+ *      raw message keys or broken values on screen.
  *
  * Run: npm run smoke   (requires `npx playwright install chromium --no-shell`)
  *      PW_CHANNEL=msedge npm run smoke   — use an installed Chromium-based
@@ -27,6 +30,16 @@ function check(ok, label, detail = '') {
   const line = `${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`;
   console.log(line);
   if (!ok) problems.push(line);
+}
+
+/** Visible text that should never reach a user: raw i18n keys, broken values. */
+const RAW_KEY =
+  /\b(?:common|nav|banner|overview|websites|insights|achievements|settings|popup|chart|mood|importError|transfer|mascot)\.[a-z]\w*/g;
+async function textLeaks(page) {
+  const text = await page.locator('body').innerText();
+  const leaks = [...new Set(text.match(RAW_KEY) ?? [])];
+  for (const bad of ['undefined', 'NaN', '[object']) if (text.includes(bad)) leaks.push(bad);
+  return leaks;
 }
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'tabah-smoke-'));
@@ -79,6 +92,39 @@ try {
   check(storageReachable, 'chrome.storage.local reachable', 'get(null) callback fired');
   check(dashLoadMs < 12000, 'dashboard loads within budget', `${dashLoadMs}ms (budget 12s)`);
   check(dashErrors.length === 0, 'dashboard throws nothing', dashErrors.join(' | ') || 'clean');
+  const enLeaks = await textLeaks(dash);
+  check(enLeaks.length === 0, 'dashboard shows no raw keys or broken values', enLeaks.join(' | ') || 'clean');
+
+  // 6 — Persian, switched the way a user does it: Settings → فارسی
+  await dash.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await dash.getByRole('button', { name: /فارسی/ }).click();
+  await dash.waitForFunction(() => document.documentElement.dir === 'rtl', null, { timeout: 5000 });
+  const dashDoc = await dash.evaluate(() => ({
+    lang: document.documentElement.lang,
+    dir: document.documentElement.dir,
+  }));
+  check(dashDoc.lang === 'fa', 'Persian switches the dashboard language', `lang="${dashDoc.lang}"`);
+  const faNav = await dash.getByRole('button', { name: 'دستاوردها' }).count();
+  check(faNav === 1, 'Persian navigation renders', `${faNav} "دستاوردها" button(s)`);
+  await dash.getByRole('button', { name: 'نمای کلی' }).first().click();
+  await dash.waitForTimeout(300);
+  const faLeaks = await textLeaks(dash);
+  check(faLeaks.length === 0, 'Persian dashboard shows no raw keys or broken values', faLeaks.join(' | ') || 'clean');
+  const fontLoaded = await dash.evaluate(async () => {
+    await document.fonts.load('16px Vazirmatn', 'سلام');
+    return document.fonts.check('16px Vazirmatn', 'سلام');
+  });
+  check(fontLoaded, 'bundled Persian font loads offline', 'Vazirmatn');
+
+  const faPopupErrors = [];
+  const faPopup = await context.newPage();
+  faPopup.on('pageerror', (e) => faPopupErrors.push(e.message));
+  await faPopup.goto(`chrome-extension://${extensionId}/src/popup/index.html`, { waitUntil: 'networkidle' });
+  await faPopup.waitForFunction(() => document.documentElement.dir === 'rtl', null, { timeout: 5000 });
+  const popupLeaks = await textLeaks(faPopup);
+  check(popupLeaks.length === 0, 'Persian popup shows no raw keys or broken values', popupLeaks.join(' | ') || 'clean');
+  check(dashErrors.length === 0, 'dashboard throws nothing in Persian', dashErrors.join(' | ') || 'clean');
+  check(faPopupErrors.length === 0, 'popup throws nothing in Persian', faPopupErrors.join(' | ') || 'clean');
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);
   problems.push(`HARNESS ${err.message}`);

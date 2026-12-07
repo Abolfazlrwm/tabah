@@ -4,6 +4,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Persian script: Vazirmatn (SIL Open Font License 1.1), Arabic-script subset
+   only, bundled with the extension — no network. The unicode-range keeps
+   Latin text on the regular stack, and the file is fetched only by a page
+   that actually renders Persian. */
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E,
+    U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
 @layer base {
   html,
   body {
@@ -30,6 +46,15 @@
   }
   ::selection {
     @apply bg-vibe-600/40;
+  }
+  /* Persian typography: letter-spacing pulls joined letters apart, and the
+     script has no italic — browsers would only slant it synthetically. The
+     tracking and italic utilities are tuned for Latin, so Persian drops them. */
+  :root[lang='fa'] * {
+    letter-spacing: normal;
+  }
+  :root[lang='fa'] .italic {
+    font-style: normal;
   }
   /* Keyboard focus: one on-brand indicator for every interactive element */
   :focus-visible {

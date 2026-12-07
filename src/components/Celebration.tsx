@@ -9,6 +9,8 @@ import { Trophy } from 'lucide-react';
 import type { AchievementDef } from '../core/types';
 import { Mascot } from './Mascot';
 import { achievementRoast } from '../core/roast/engine';
+import { achievementDescription, achievementName } from '../core/gamification/achievementText';
+import { getLocale, quote, t } from '../i18n';
 import { Button } from './ui';
 import { seededRandom } from '../core/time';
 
@@ -64,27 +66,25 @@ export function Celebration({
         <div className="mb-2 flex items-center justify-center gap-2 text-warning">
           <Trophy size={18} />
           <span className="text-2xs font-semibold uppercase tracking-widest">
-            Achievement unlocked
+            {t('celebration.unlocked')}
           </span>
         </div>
         <div className="mb-3 flex justify-center">
           <Mascot mood="celebrate" size={84} />
         </div>
         <h2 className="text-title font-extrabold tracking-tight">
-          {first.icon} {first.name}
+          {first.icon} {achievementName(first, getLocale())}
         </h2>
-        <p className="text-micro text-muted mt-1.5">{first.description}</p>
+        <p className="text-micro text-muted mt-1.5">{achievementDescription(first, getLocale())}</p>
         <p className="text-micro mt-3 font-medium text-primary-soft">
-          “{achievementRoast(first.id)}”
+          {quote(achievementRoast(first.id, getLocale()))}
         </p>
-        <p className="text-2xs text-muted mt-1">+{first.xp} XP</p>
+        <p className="text-2xs text-muted mt-1">{t('celebration.xp', { xp: first.xp })}</p>
         {more > 0 && (
-          <p className="text-2xs text-warning mt-2">
-            +{more} more unlocked — see the Achievements tab!
-          </p>
+          <p className="text-2xs text-warning mt-2">{t('celebration.more', { count: more })}</p>
         )}
         <Button className="mt-5" onClick={onDone} size="lg">
-          Heck yeah
+          {t('celebration.ok')}
         </Button>
       </div>
     </div>

@@ -15,12 +15,23 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAppStore, roastContext } from '../store/useAppStore';
-import { Button, Card, DomainFavicon, LoadingPanel, ProgressBar, Chip } from '../components/ui';
-import { Mascot, MOOD_LABELS } from '../components/Mascot';
-import { formatDuration } from '../core/time';
+import {
+  Brand,
+  Button,
+  Card,
+  Chip,
+  DomainFavicon,
+  Duration,
+  LoadingPanel,
+  ProgressBar,
+} from '../components/ui';
+import { Mascot, moodLabel } from '../components/Mascot';
+import { quote, t } from '../i18n';
+import { tx } from '../i18n/react';
+import { formatDate, formatDuration } from '../i18n/format';
 import { limitStatuses } from '../core/limits';
 import { domainDisplayName } from '../core/urls';
-import { dailyRoast, domainRoast, oneLiner, type RoastContext } from '../core/roast/engine';
+import { dailyRoast, domainRoast, oneLiner } from '../core/roast/engine';
 import { mascotState } from '../core/mascot/state';
 import { openDashboard } from '../chrome/api';
 import { Celebration } from '../components/Celebration';
@@ -37,7 +48,10 @@ function MiniWeekBars({ days }: { days: { date: string; totalMs: number }[] }) {
           <div
             key={d.date}
             className="flex min-w-0 flex-1 flex-col items-center gap-1"
-            title={`${d.date}: ${formatDuration(d.totalMs)}`}
+            title={t('popup.dayTitle', {
+              date: formatDate(d.date, { weekday: 'long', month: 'short', day: 'numeric' }),
+              time: formatDuration(d.totalMs),
+            })}
           >
             <div
               className="w-full rounded-t-[3px] transition-all duration-slow opacity-80 hover:opacity-100"
@@ -48,9 +62,7 @@ function MiniWeekBars({ days }: { days: { date: string; totalMs: number }[] }) {
                   : 'rgb(var(--c-primary) / 0.45)',
               }}
             />
-            <span className="text-2xs text-muted">
-              {new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}
-            </span>
+            <span className="text-2xs text-muted">{formatDate(d.date, { weekday: 'narrow' })}</span>
           </div>
         );
       })}
@@ -70,10 +82,7 @@ export default function PopupApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ctx = useMemo(
-    () => ({ ...roastContext(snap), intensity: snap.settings.roastIntensity }) as RoastContext,
-    [snap],
-  );
+  const ctx = useMemo(() => roastContext(snap), [snap]);
   const { mood, line } = useMemo(
     () => mascotState(ctx, snap.settings.roastIntensity),
     [ctx, snap.settings.roastIntensity],
@@ -91,7 +100,7 @@ export default function PopupApp() {
   if (!snap.ready) {
     return (
       <div className="w-[380px] p-4">
-        <LoadingPanel label="Waking up the tracker…" />
+        <LoadingPanel label={t('app.loading')} />
       </div>
     );
   }
@@ -99,9 +108,12 @@ export default function PopupApp() {
   const total = snap.today?.totalMs ?? 0;
   const yesterdayMs = snap.yesterday?.totalMs ?? 0;
   const delta = total - yesterdayMs;
+  // The sign was dropped for "less than yesterday" before; both directions are explicit now.
   const deltaLabel =
     yesterdayMs > 0
-      ? `${delta >= 0 ? '+' : ''}${formatDuration(Math.abs(delta))} vs yesterday`
+      ? t(delta >= 0 ? 'popup.deltaMore' : 'popup.deltaLess', {
+          time: formatDuration(Math.abs(delta)),
+        })
       : undefined;
   const deltaTone = delta < 0 ? 'positive' : delta > 0 ? 'negative' : 'neutral';
   const top3 = (snap.today?.domains ?? []).slice(0, 3);
@@ -113,23 +125,21 @@ export default function PopupApp() {
       {/* Header */}
       <header className="flex items-center justify-between px-4 pt-4 pb-2">
         <div className="flex items-center gap-2">
-          <span className="text-title font-extrabold tracking-tight">
-            TABAH<span className="text-gradient">!</span>
-          </span>
+          <Brand className="text-title" />
         </div>
         <div className="flex items-center gap-1.5">
           <Chip tone="primary">
-            <Zap size={11} /> LVL {snap.level.level}
+            <Zap size={11} /> {t('popup.level', { level: snap.level.level })}
           </Chip>
           <Chip tone="default">
-            <Flame size={11} /> {snap.profile.streak.current}d
+            <Flame size={11} /> {t('popup.streak', { days: snap.profile.streak.current })}
           </Chip>
         </div>
       </header>
 
       {snap.demo && (
         <div className="mx-4 mb-2 rounded-tile border border-warning/40 bg-warning/10 px-3 py-1.5 text-2xs text-warning">
-          Preview mode — sample data (not your browsing).
+          {t('popup.preview')}
         </div>
       )}
 
@@ -141,9 +151,9 @@ export default function PopupApp() {
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-hero font-extrabold tabular-nums tracking-tight">
-                  {formatDuration(total)}
+                  <Duration ms={total} />
                 </span>
-                <span className="text-2xs text-muted">today</span>
+                <span className="text-2xs text-muted">{t('popup.today')}</span>
               </div>
               {deltaLabel && (
                 <div
@@ -153,13 +163,16 @@ export default function PopupApp() {
                 </div>
               )}
               <div className="text-2xs text-muted mt-0.5">
-                feeling {MOOD_LABELS[mood]} · {snap.today?.visits ?? 0} visits ·{' '}
-                {snap.today?.domains.length ?? 0} sites
+                {t('popup.feeling', {
+                  mood: moodLabel(mood),
+                  visits: snap.today?.visits ?? 0,
+                  sites: snap.today?.domains.length ?? 0,
+                })}
               </div>
             </div>
           </div>
           <div className="mt-2 rounded-tile bg-surface-2/70 px-3 py-2">
-            <p className="text-2xs italic leading-snug text-muted">“{line}”</p>
+            <p className="text-2xs italic leading-snug text-muted">{quote(line)}</p>
           </div>
         </Card>
       </section>
@@ -169,7 +182,7 @@ export default function PopupApp() {
         <Card padding="p-3">
           <div className="mb-2 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-primary-soft">
-              <Flame size={12} /> Roast of the moment
+              <Flame size={12} /> {t('popup.roastTitle')}
             </div>
             <button
               type="button"
@@ -179,9 +192,9 @@ export default function PopupApp() {
                 )
               }
               className="inline-flex items-center gap-1 rounded-pill border border-line/25 bg-surface-2 px-2 py-1 text-2xs text-muted transition-colors hover:text-text"
-              title="Another one"
+              title={t('popup.anotherTitle')}
             >
-              <RefreshCw size={11} /> Another
+              <RefreshCw size={11} /> {t('popup.another')}
             </button>
           </div>
           <div aria-live="polite">
@@ -197,20 +210,18 @@ export default function PopupApp() {
         <Card padding="p-3">
           <div className="mb-2.5 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">
-              <BarChart3 size={12} /> Top sites today
+              <BarChart3 size={12} /> {t('popup.topSites')}
             </div>
             <button
               type="button"
               onClick={() => void openDashboard()}
               className="inline-flex items-center gap-0.5 text-2xs font-medium text-primary-soft hover:underline"
             >
-              All sites <ArrowRight size={11} />
+              {t('popup.allSites')} <ArrowRight size={11} className="rtl:rotate-180" />
             </button>
           </div>
           {top3.length === 0 ? (
-            <p className="text-2xs text-muted py-3 text-center">
-              Nothing tracked yet today. The tabs are shy.
-            </p>
+            <p className="text-2xs text-muted py-3 text-center">{t('popup.noSites')}</p>
           ) : (
             <div className="space-y-2.5">
               {top3.map((d) => (
@@ -239,7 +250,7 @@ export default function PopupApp() {
         <section className="mx-4 mt-3">
           <Card padding="p-3">
             <div className="mb-2.5 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">
-              <Timer size={12} /> Daily limits
+              <Timer size={12} /> {t('popup.limits')}
             </div>
             <div className="space-y-2.5">
               {limits.slice(0, 4).map((l) => {
@@ -253,7 +264,10 @@ export default function PopupApp() {
                       <span
                         className={`text-2xs tabular-nums ${over ? 'font-semibold text-danger' : 'text-muted'}`}
                       >
-                        {formatDuration(l.usedMs)} / {formatDuration(l.limitMs)}
+                        {t('popup.limitUsage', {
+                          used: formatDuration(l.usedMs),
+                          limit: formatDuration(l.limitMs),
+                        })}
                       </span>
                     </div>
                     <ProgressBar
@@ -274,13 +288,17 @@ export default function PopupApp() {
       <section className="mx-4 mt-3">
         <Card padding="p-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">
-            <Clock size={12} /> Last 7 days
+            <Clock size={12} /> {t('popup.last7')}
           </div>
           <MiniWeekBars days={snap.history14.slice(7)} />
           <div className="mt-1 text-2xs text-muted">
-            Weekly average:{' '}
-            <span className="font-medium text-text">{formatDuration(snap.last7.dailyAvgMs)}</span>{' '}
-            per day
+            {tx('popup.weeklyAvg', {
+              avg: (
+                <span className="font-medium text-text">
+                  {formatDuration(snap.last7.dailyAvgMs)}
+                </span>
+              ),
+            })}
           </div>
         </Card>
       </section>
@@ -290,18 +308,20 @@ export default function PopupApp() {
         <Card padding="p-3">
           <div className="mb-1.5 flex items-center justify-between text-2xs">
             <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-muted">
-              <Zap size={12} /> Level {snap.level.level}
+              <Zap size={12} /> {t('popup.levelLabel', { level: snap.level.level })}
             </span>
             <span className="text-muted tabular-nums">
-              {snap.level.intoLevel}/{snap.level.bandSize} XP
+              {t('popup.xpProgress', { into: snap.level.intoLevel, band: snap.level.bandSize })}
             </span>
           </div>
           <ProgressBar value={snap.level.progress} height="h-2" />
           <div className="mt-2 flex items-center gap-1.5">
             <Trophy size={12} className="text-warning" />
             <span className="text-2xs text-muted">
-              {snap.achievements.filter((a) => a.unlockedAt).length}/{snap.achievements.length}{' '}
-              achievements
+              {t('popup.achievements', {
+                unlocked: snap.achievements.filter((a) => a.unlockedAt).length,
+                total: snap.achievements.length,
+              })}
             </span>
           </div>
         </Card>
@@ -310,7 +330,7 @@ export default function PopupApp() {
       {/* Footer */}
       <footer className="mx-4 mt-3">
         <Button className="w-full" size="lg" onClick={() => void openDashboard()}>
-          Open full dashboard <ExternalLink size={15} />
+          {t('popup.openDashboard')} <ExternalLink size={15} />
         </Button>
       </footer>
 

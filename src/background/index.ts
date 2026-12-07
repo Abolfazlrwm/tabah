@@ -19,18 +19,18 @@
 import { createStore, type TabahStore } from '../core/storage';
 import { IDLE_DETECTION_MS, Tracker, type IdleState } from './tracker';
 import { runGamification } from '../core/gamification/engine';
-import { achievementRoast } from '../core/roast/engine';
 import { extractDomain } from '../core/urls';
 import { isExtensionContext } from '../chrome/api';
 import type { Settings, TabahData } from '../core/types';
 import { defaultSettings, sanitizeSettings } from '../core/storage';
 import { badgeText } from '../core/badge';
 import { limitStatuses, newlyExceeded } from '../core/limits';
-import { dayKey, formatDuration } from '../core/time';
+import { dayKey } from '../core/time';
 import { domainDisplayName } from '../core/urls';
 import { openDashboard } from '../chrome/api';
 import { ACHIEVEMENT_MAP } from '../core/gamification/achievements';
 import { parseWorkerMessage } from './messages';
+import { achievementNotice, limitNotice, toolbarTitle, workerLocale } from './workerText';
 
 const HEARTBEAT_ALARM = 'tabah-heartbeat';
 const HEARTBEAT_MINUTES = 0.5;
@@ -140,19 +140,24 @@ async function afterTransition(): Promise<void> {
   await notifyUnlocked(data);
 }
 
+/** Last badge text + tooltip pushed to Chrome; null forces the next push. */
 let lastBadge: string | null = null;
 async function updateBadge(data: TabahData): Promise<void> {
   const todayMs = data.days[dayKey(Date.now())]?.totalMs ?? 0;
   const show = data.settings.showBadge && data.settings.trackingEnabled;
   const text = show ? badgeText(todayMs) : '';
-  if (text === lastBadge) return;
-  lastBadge = text;
+  // The tooltip carries today's time too, so it is part of the cache key —
+  // with the badge hidden the text alone never changes and the tooltip froze.
+  const title = toolbarTitle(
+    workerLocale(data.settings.language),
+    data.settings.trackingEnabled,
+    todayMs,
+  );
+  const key = `${text}\n${title}`;
+  if (key === lastBadge) return;
+  lastBadge = key;
   await chrome.action.setBadgeText({ text });
-  await chrome.action.setTitle({
-    title: data.settings.trackingEnabled
-      ? `TABAH! — ${formatDuration(todayMs)} today`
-      : 'TABAH! — tracking is paused',
-  });
+  await chrome.action.setTitle({ title });
 }
 
 /** One notification per site per day when a daily limit is crossed. */
@@ -174,13 +179,13 @@ async function notifyLimits(data: TabahData): Promise<void> {
   await chrome.storage.local.set({
     [ALERTS_KEY]: { day: today, notified: [...notified, ...fresh.map((s) => s.pattern)] },
   });
+  const locale = workerLocale(data.settings.language);
   for (const s of fresh) {
     const name = domainDisplayName(s.pattern.replace(/^\*\./, ''));
     await chrome.notifications.create(`tabah-limit-${s.pattern}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-      title: `${name}: daily limit reached`,
-      message: `${formatDuration(s.usedMs)} today, against your ${formatDuration(s.limitMs)} limit. Maybe that's enough ${name} for one day.`,
+      ...limitNotice(locale, name, s.usedMs, s.limitMs),
     });
   }
 }
@@ -192,13 +197,12 @@ async function notifyUnlocked(data: TabahData): Promise<void> {
     .filter(([, state]) => !state.seen)
     .map(([id]) => id);
   if (unseen.length === 0) return;
+  const locale = workerLocale(data.settings.language);
   for (const id of unseen) {
-    const def = ACHIEVEMENT_MAP.get(id);
     await chrome.notifications.create(`tabah-ach-${id}`, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-      title: `🏆 ${def?.name ?? 'Achievement unlocked'}!`,
-      message: achievementRoast(id),
+      ...achievementNotice(locale, id, ACHIEVEMENT_MAP.get(id)),
     });
   }
   // `seen` is flipped by the UI celebration or lazily here after notifying —

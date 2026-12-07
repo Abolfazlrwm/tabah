@@ -54,7 +54,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'first-steps',
     name: 'First Steps',
-    description: 'Track your very first day. Everyone starts somewhere.',
     icon: '🐣',
     xp: 25,
     check: (ctx) => ctx.history.length >= 1,
@@ -62,7 +61,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'digital-survivor',
     name: 'Digital Survivor',
-    description: 'Complete seven tracked days. The internet did not win.',
     icon: '🎖️',
     xp: 100,
     check: (ctx) => ctx.history.length >= 7,
@@ -70,7 +68,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'youtube-employee',
     name: 'YouTube Employee',
-    description: 'Log 5 hours on YouTube in a single day. Unpaid, presumably.',
     icon: '📺',
     xp: 150,
     check: (ctx) =>
@@ -80,7 +77,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'touch-grass',
     name: 'Touch Grass',
-    description: 'Spend less time online today than yesterday. Photosynthesis counts.',
     icon: '🌱',
     xp: 75,
     check: (ctx) => {
@@ -94,7 +90,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'scroll-legend',
     name: 'Scroll Legend',
-    description: 'Visit the same site 50 times in one day. Are you okay?',
     icon: '🌀',
     xp: 100,
     check: (ctx) => {
@@ -106,7 +101,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'focus-master',
     name: 'Focus Master',
-    description: 'Keep a day under 2 hours with 5 sites or fewer. Laser mode.',
     icon: '🎯',
     xp: 120,
     check: (ctx) => {
@@ -125,7 +119,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'night-owl',
     name: 'Night Owl',
-    description: 'Still browsing at 1–4 AM. The owl is disappointed in both of you.',
     icon: '🦉',
     xp: 50,
     check: (ctx) => {
@@ -142,7 +135,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'early-bird',
     name: 'Why Are You Awake',
-    description: 'Start browsing before 6 AM. Coffee is not a personality.',
     icon: '🌅',
     xp: 50,
     check: (ctx) => {
@@ -157,7 +149,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'the-balancer',
     name: 'The Balancer',
-    description: 'Spend 2+ hours in a day with no site over 40% of it. Renaissance person.',
     icon: '⚖️',
     xp: 75,
     check: (ctx) => {
@@ -169,7 +160,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'streak-7',
     name: 'Consistent Legend',
-    description: 'Keep a 7-day tracking streak. Ritual unlocked.',
     icon: '🔥',
     xp: 100,
     check: (ctx) => ctx.profile.streak.current >= 7 || ctx.profile.streak.best >= 7,
@@ -177,7 +167,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'marathoner',
     name: 'Marathoner',
-    description: 'Log 8+ hours in one day. We are not mad, just disappointed.',
     icon: '🏃',
     xp: 125,
     check: (ctx) => {
@@ -188,7 +177,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'tab-sommelier',
     name: 'Tab Sommelier',
-    description: 'Visit 15 different sites in a single day. A refined palate.',
     icon: '🍷',
     xp: 75,
     check: (ctx) => {

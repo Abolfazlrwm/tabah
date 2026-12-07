@@ -3,7 +3,9 @@
  * TABAH! — production build verifier.
  * Checks the manifest ↔ dist consistency that Chrome will enforce:
  *   - manifest.json parses and matches package.json version
- *   - default_locale, if set, has a matching _locales/<locale>/messages.json
+ *   - default_locale, if set, has a matching _locales/<locale>/messages.json,
+ *     every locale defines each __MSG_*__ the manifest uses, and every
+ *     localized description fits the Web Store's 132 characters
  *   - every file the manifest references exists in dist/
  *   - background.js is self-contained (no static imports — MV3 SW safety)
  *   - every asset referenced by the built HTML pages exists
@@ -44,6 +46,33 @@ if (!existsSync(manifestPath)) {
     const localePath = join(dist, '_locales', manifest.default_locale, 'messages.json');
     if (!existsSync(localePath)) {
       fail(`default_locale "${manifest.default_locale}" but dist/_locales/${manifest.default_locale}/messages.json is missing — Chrome will refuse to load the extension`);
+    }
+  }
+  // Every __MSG_name__ in the manifest must resolve in every shipped locale —
+  // Chrome refuses to load when the default locale lacks one, and shows the
+  // raw placeholder to users of a locale that lacks it.
+  const usedMessages = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]);
+  if (usedMessages.length > 0 && !manifest.default_locale) {
+    fail('manifest uses __MSG_*__ placeholders but sets no default_locale');
+  }
+  const localesDir = join(dist, '_locales');
+  for (const locale of existsSync(localesDir) ? readdirSync(localesDir) : []) {
+    const file = join(localesDir, locale, 'messages.json');
+    let messages;
+    try {
+      messages = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (err) {
+      fail(`_locales/${locale}/messages.json is missing or not valid JSON (${err.message})`);
+      continue;
+    }
+    for (const name of usedMessages) {
+      if (typeof messages[name]?.message !== 'string' || messages[name].message.trim() === '') {
+        fail(`_locales/${locale}/messages.json does not define "${name}", which the manifest uses`);
+      }
+    }
+    const description = messages.extDescription?.message;
+    if (typeof description === 'string' && [...description].length > 132) {
+      fail(`_locales/${locale} description is ${[...description].length} characters (Web Store limit: 132)`);
     }
   }
   // referenced files

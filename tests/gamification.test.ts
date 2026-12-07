@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { defaultData, defaultProfile } from '../src/core/storage';
-import { runGamification, DAILY_BONUS_XP, challengeDisplay } from '../src/core/gamification/engine';
+import { runGamification, DAILY_BONUS_XP } from '../src/core/gamification/engine';
+import { challengeDescription, challengeTitle } from '../src/core/gamification/challengeText';
+import { achievementDescription, achievementName } from '../src/core/gamification/achievementText';
 import { levelForXp, levelProgress, xpForLevel, awardXp } from '../src/core/gamification/xp';
 import { ACHIEVEMENTS, evaluateAchievements, ACHIEVEMENT_MAP } from '../src/core/gamification/achievements';
 import { CHALLENGES, CHALLENGE_MAP, generateDailyChallenges, isLateInDay } from '../src/core/gamification/challenges';
-import { dayKey, MS } from '../src/core/time';
+import { dayKey, MS, prevDayKey } from '../src/core/time';
 import { localTime } from './helpers';
 import type { TabahData } from '../src/core/types';
 
@@ -221,7 +223,7 @@ describe('achievements', () => {
     expect(ids.size).toBe(ACHIEVEMENTS.length);
     for (const a of ACHIEVEMENTS) {
       expect(a.name.length).toBeGreaterThan(0);
-      expect(a.description.length).toBeGreaterThan(0);
+      expect(achievementDescription(a, 'en').length).toBeGreaterThan(0);
       expect(a.xp).toBeGreaterThan(0);
       expect(typeof a.check).toBe('function');
     }
@@ -317,12 +319,85 @@ describe('achievements', () => {
   });
 });
 
-describe('challengeDisplay', () => {
-  it('formats ms targets with the real formatter', () => {
-    const def = CHALLENGES.find((c) => c.id === 'stay-under');
-    expect(def).toBeDefined();
-    expect(
-      challengeDisplay(def as never, 2 * MS.hour + 30 * MS.minute, (ms) => `${Math.floor(ms / MS.hour)}h`),
-    ).toBe('Stay under 2h today');
+describe('achievement text', () => {
+  it('every achievement has a name and description in both languages', () => {
+    const persian = /[\u0600-\u06FF]/;
+    const descriptions = new Set<string>();
+    for (const def of ACHIEVEMENTS) {
+      expect(achievementName(def, 'en')).toBe(def.name);
+      expect(achievementDescription(def, 'en'), def.id).toMatch(/^[A-Z].{20,}/);
+      expect(achievementName(def, 'fa'), def.id).toMatch(persian);
+      expect(achievementDescription(def, 'fa'), def.id).toMatch(persian);
+      descriptions.add(achievementDescription(def, 'en'));
+    }
+    expect(descriptions.size).toBe(ACHIEVEMENTS.length);
+    expect(achievementDescription({ ...ACHIEVEMENTS[0]!, id: 'unknown' }, 'fa')).toBe('');
+  });
+});
+
+describe('challenge text', () => {
+  const stayUnder = CHALLENGE_MAP.get('stay-under')!;
+  const focusSites = CHALLENGE_MAP.get('focus-sites')!;
+
+  it('fills the real target into the title, formatted per language', () => {
+    expect(challengeTitle(stayUnder, 2 * MS.hour + 30 * MS.minute, 'en')).toBe('Stay under 2h 30m today');
+    expect(challengeTitle(stayUnder, 2 * MS.hour + 30 * MS.minute, 'fa')).toBe(
+      'امروز زیر ۲ ساعت و ۳۰ دقیقه بمان',
+    );
+    expect(challengeTitle(focusSites, 6, 'en')).toBe('Visit 6 sites or fewer');
+    expect(challengeTitle(focusSites, 6, 'fa')).toBe('حداکثر به ۶ سایت سر بزن');
+  });
+
+  it('every challenge has a title with its target and a description, in both languages', () => {
+    const persian = /[\u0600-\u06FF]/;
+    for (const def of CHALLENGES) {
+      const target = def.unit === 'ms' ? MS.hour : 12;
+      const en = challengeTitle(def, target, 'en');
+      const fa = challengeTitle(def, target, 'fa');
+      expect(en, def.id).toMatch(def.unit === 'ms' ? /1h/ : /12/);
+      expect(fa, def.id).toMatch(def.unit === 'ms' ? /۱ ساعت/ : /۱۲/);
+      for (const title of [en, fa]) expect(title).not.toMatch(/\{target\}|undefined|NaN/);
+      expect(challengeDescription(def, 'en'), def.id).toMatch(/day's end/);
+      expect(challengeDescription(def, 'fa'), def.id).toMatch(persian);
+    }
+    const unknown = { ...stayUnder, id: 'unknown' };
+    expect(challengeTitle(unknown, MS.hour, 'fa')).toBe('unknown');
+    expect(challengeDescription(unknown, 'en')).toBe('');
+  });
+});
+
+describe('challenge evaluation skips what it cannot judge', () => {
+  const now = localTime(2026, 6, 15, 21, 0);
+  const today = dayKey(now);
+  const yesterday = prevDayKey(today);
+  const items = () => [
+    { id: 'stay-under', status: 'done' as const, completedAt: 1 },
+    { id: 'retired-challenge', status: 'active' as const },
+    // Needs a 30-minute yesterday to set its target; there is none.
+    { id: 'beat-yesterday', status: 'active' as const },
+  ];
+
+  function rigWithDays(): TabahData {
+    const data = rig(now);
+    data.days[yesterday] = { date: yesterday, totalMs: 10 * MS.minute, visitCount: 2, byDomain: {} };
+    data.days[today] = { date: today, totalMs: 40 * MS.minute, visitCount: 3, byDomain: {} };
+    return data;
+  }
+
+  it('during the day: finished, unknown and untargetable items stay as they are', () => {
+    const data = rigWithDays();
+    data.profile.challenges = { date: today, items: items() };
+    const result = runGamification(data, now);
+    expect(result.completedChallenges).toEqual([]);
+    expect(data.profile.challenges.items).toEqual(items());
+  });
+
+  it('at rollover: the same items are skipped while the old set is certified', () => {
+    const data = rigWithDays();
+    data.profile.challenges = { date: yesterday, items: items() };
+    const result = runGamification(data, now);
+    expect(result.completedChallenges).not.toContain('retired-challenge');
+    expect(data.profile.challenges.date).toBe(today);
+    expect(data.profile.challenges.items.map((i) => i.id)).not.toContain('retired-challenge');
   });
 });

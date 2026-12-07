@@ -55,8 +55,6 @@ export const SEGMENT_CAP_MS = 120_000;
 /** Activity evidence window: credit cannot extend past lastEventAt + this.
  *  Sized above the 30s heartbeat so normal alarm jitter never clips real time. */
 export const EVENT_GRACE_MS = 90_000;
-/** Streaks and "tracked day" counters need at least this much time. */
-export const MIN_TRACKED_DAY_MS = 60_000;
 /** chrome.idle detection interval the service worker configures (Chrome's minimum is 15s). */
 export const IDLE_DETECTION_MS = 60_000;
 /** Upper bound on the retractable-credit log (a 60s window holds ~3 heartbeats). */

@@ -134,9 +134,11 @@ Both guarantees are pinned by `tests/concurrency.test.ts` (overlapping mutations
 After every flush that commits time, the post-flush hook runs `runGamification(data, now)`:
 
 1. Daily challenges are generated/advanced per local day.
-2. Streak logic uses `continuesStreak(lastActiveDay, today)` — a streak survives *yesterday* being the last active day, but a ≥60 s tracked day is required (`MIN_TRACKED_DAY_MS`).
+2. Streak logic uses `continuesStreak(lastActiveDay, today)` — a streak survives *yesterday* being the last active day, but a ≥60 s tracked day is required (`MIN_TRACKED_DAY_MS`, defined with the rest of the rules in `src/core/gamification/engine.ts`).
 3. Achievement checks are **pure functions** over an `AchievementContext` (today, yesterday, week aggregate, history, profile, settings).
 4. Unlocked achievements trigger notifications (once — the `seen` flag is flipped by the UI celebration or lazily by the worker), then a roast line per achievement.
+
+Definitions hold logic only. Display text — challenge titles and descriptions, achievement descriptions and Persian names — lives in `challengeText.ts` and `achievementText.ts`, so the service worker bundles none of the descriptions it never shows.
 
 XP comes from challenges, streaks, achievements and a daily first-activity bonus — **never** from raw tracked minutes.
 
@@ -149,7 +151,21 @@ XP comes from challenges, streaks, achievements and a daily first-activity bonus
 - the live demo on GitHub Pages (`abolfazlrwm.github.io/tabah`),
 - all product screenshots in `docs/screenshots/`.
 
-The product itself never generates fake usage data; the fixture lives only in the preview path (`src/store` demo fixture).
+The product itself never generates fake usage data; the fixture lives only in the preview path (`src/store/demoData.ts`), loaded as a separate chunk on first use — the installed extension never downloads it.
+
+---
+
+## Languages (English · Persian)
+
+The UI speaks English and Persian; the `language` setting is `auto` (follow the browser), `en` or `fa`.
+
+- **Dictionaries.** `src/i18n/en.ts` is the source of truth for message keys; `src/i18n/fa.ts` is typed `Record<MessageKey, string>`, so a missing translation fails the build. Components call `t(key, params)` (numbers are formatted for the active language) and `tp(key, count)` for CLDR plurals (`_one` / `_other`); `tx()` places React elements inside a translated sentence, so word order can differ between languages.
+- **Lazy language pack.** English ships in the main bundle. Persian text — the UI dictionary and the roast templates — is a separate chunk (`src/i18n/pack-fa.ts`) that `loadLocale('fa')` imports and registers. The store switches the locale only after the pack has loaded; if it fails to load, the UI stays coherently English rather than half-translated. English users never download Persian text.
+- **Applying a language.** `applyLocale()` in the store resolves the setting, loads the pack, sets the active locale *before* publishing the snapshot, and mirrors it on `<html lang dir>`. Layout uses logical utilities (`ps-*`, `start-*`, `text-start`, `border-e`), so right-to-left mirrors without per-language CSS. Bar charts mirror too (time flows right to left, the value axis moves right) while their SVG stays `dir="ltr"`, because Recharts computes label anchors for a left-to-right box.
+- **Formatting.** `src/i18n/format.ts` (dates, weekdays, durations for the active locale) and `src/i18n/units.ts` (pure, locale passed in — safe for the roast engine and the worker). Persian uses Persian digits, the Solar Hijri calendar (`fa-IR`) and Saturday-first weeks. `Intl` formatters are cached: building one costs far more than using it.
+- **Roasts.** The engine computes every number from stored data and formats it for the language; wording lives in per-language pools (`src/core/roast/pools.en.ts`, `pools.fa.ts`). The Persian pool is written for Persian readers, with its own site groups (Aparat, Digikala, Divar, Telegram, Filimo, …), not translated line by line. Site keywords match whole hostname labels or suffixes, never substrings.
+- **The worker.** Notifications and the toolbar tooltip use `src/background/workerText.ts`, which is dictionary-free; the worker bundles only achievement names and lines, never the UI tables.
+- **Typography.** Vazirmatn (SIL OFL 1.1), Arabic-script subset only, is bundled with the extension; its `unicode-range` keeps Latin text on the regular stack, and only pages that render Persian fetch it. Persian text drops letter-spacing and synthetic italics, quotes use «», and the brand is isolated (U+2066/U+2069) so the bidi algorithm cannot turn `TABAH!` into `!TABAH`.
 
 ---
 
@@ -163,13 +179,13 @@ node scripts/verify-build.mjs   # manifest ↔ assets ↔ self-contained SW vali
 node scripts/pack-zip.mjs       # dist/ → release/tabah-v<version>.zip
 ```
 
-CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scoped to `src/`, per-file floors enforced) → build → verify → runtime dependency audit → bundle budget, then a real-browser job: smoke → axe audit (popup, dashboard and Settings, both themes) → end-to-end tracking (`scripts/e2e.mjs`). Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
+CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scoped to `src/`, per-file floors enforced) → build → verify → runtime dependency audit → bundle budget, then a real-browser job: smoke (English, then Persian switched through the real Settings control) → axe audit (popup, dashboard and Settings in both themes, plus the Persian right-to-left surfaces) → end-to-end tracking (`scripts/e2e.mjs`). Pushing an annotated `vX.Y.Z` tag triggers `release.yml`: full quality gate → build → verify → ZIP → GitHub Release with notes extracted from the CHANGELOG.
 
 ---
 
 ## Testing map
 
-The suite is 346 tests across 21 files (`tests/`), plus three real-browser scripts:
+The suite is 427 tests across 24 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
@@ -182,7 +198,9 @@ The suite is 346 tests across 21 files (`tests/`), plus three real-browser scrip
 | `storage.test.ts` · `migrations.test.ts` | Load/validate/migrate, schema upgrades, fault isolation |
 | `aggregations.test.ts` | Daily/weekly/monthly roll-ups |
 | `gamification.test.ts` | XP, challenges, streaks, achievements |
-| `roast.test.ts` · `roast-templates.test.ts` | Roast generation; every template rendered at every intensity |
+| `roast.test.ts` · `roast-templates.test.ts` | Roast generation and honesty (numbers come from the data), every template rendered at every intensity in both languages |
+| `i18n.test.tsx` | Dictionary completeness and placeholders, plurals, Persian digits, Solar Hijri dates, week order, `tx()` |
+| `locale.test.ts` · `language-pack.test.ts` | Language switching (direction, derived text, messages), the lazy Persian pack and its failure path, worker notification text |
 | `transfer.test.ts` · `merge-import.test.ts` | Export bundles, validated import, merge consistency |
 | `privacy-and-store.test.ts` | Exclusion normalization, site purge, async store actions and failure paths |
 | `messages.test.ts` | Worker message validation |

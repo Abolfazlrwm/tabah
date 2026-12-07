@@ -162,8 +162,8 @@ function punycodeDecode(input: string): string {
     return k + Math.floor(((base - tMin + 1) * d) / (d + skew));
   };
   const digit = (c: number) => {
+    // Input is lower-cased before decoding, so only 0-9 and a-z can occur.
     if (c >= 48 && c <= 57) return c - 22;
-    if (c >= 65 && c <= 90) return c - 65;
     if (c >= 97 && c <= 122) return c - 97;
     throw new RangeError('invalid punycode');
   };

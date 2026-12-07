@@ -48,7 +48,7 @@
 import type { TabahData, TrackingState } from '../core/types';
 import type { TabahStore } from '../core/storage';
 import { isExcluded } from '../core/urls';
-import { splitAcrossDays, dayKey, prevDayKey, MS } from '../core/time';
+import { splitAcrossDays, dayKey, prevDayKey } from '../core/time';
 
 /** Maximum wall-clock time a single segment may credit (sleep/hibernation guard). */
 export const SEGMENT_CAP_MS = 120_000;
@@ -145,10 +145,9 @@ export class Tracker {
 
   /** Run `task` after every previously queued transition has settled. */
   private serial<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(
-      () => task(),
-      () => task(),
-    );
+    // `queue` never rejects (failures are caught below), so a failed
+    // transition cannot block the ones queued after it.
+    const run = this.queue.then(() => task());
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -566,5 +565,3 @@ export function continuesStreak(lastActiveDay: string | null, day: string): bool
   if (lastActiveDay === day) return false;
   return prevDayKey(day) === lastActiveDay;
 }
-
-export { MS };

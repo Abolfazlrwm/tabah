@@ -336,11 +336,9 @@ const inProcessQueues = new Map<string, Promise<unknown>>();
  * (unit tests, the static demo page). A failed task never wedges the queue.
  */
 export const inProcessLock: LockFn = <T>(name: string, task: () => Promise<T>): Promise<T> => {
+  // Queue tails never reject (see `tail`), so a failed task never blocks the next one.
   const previous = inProcessQueues.get(name) ?? Promise.resolve();
-  const run = previous.then(
-    () => task(),
-    () => task(),
-  );
+  const run = previous.then(() => task());
   const tail = run.then(
     () => undefined,
     () => undefined,

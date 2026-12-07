@@ -113,8 +113,19 @@ describe('domainDisplayName', () => {
   it('shows internationalized domains in their own script', () => {
     expect(domainDisplayName('xn--e1afmkfd.xn--p1ai')).toBe('Пример');
     expect(domainDisplayName('xn--mgba3a4f16a.ir')).toBe('ایران');
-    // Malformed punycode never throws; it is shown as-is.
+    // Labels mixing ASCII and non-ASCII, long labels (expected values come
+    // from Node's url.domainToASCII, the reference implementation):
+    expect(domainDisplayName('xn--mnchen-3ya.de')).toBe('München');
+    expect(domainDisplayName('xn--bcher-und-mehr-gsb.de')).toBe('Bücher Und Mehr');
+    expect(
+      domainDisplayName('xn--hgbjaaaabadc1a0fcdncg1ac3c3rgnqdqs8a54yjyachdeha0520vdafgeg.ir'),
+    ).toBe('مثال‌های‌بسیار‌طولانی‌برای‌آزمایش‌رمزگشایی');
+    expect(domainDisplayName('www.xn--mgbaaan1a0bjc1b5f6bdggh27odpu570bfa.ir')).toBe(
+      'دانشگاه‌صنعتی‌اصفهان',
+    );
+    // Malformed or truncated punycode never throws; the raw label is shown.
     expect(() => domainDisplayName('xn--a!.com')).not.toThrow();
+    expect(domainDisplayName('xn--mnchen-3y.de')).not.toBe('München');
   });
 
   it('falls back to the host for single-label names', () => {

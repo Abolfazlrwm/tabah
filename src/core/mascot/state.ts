@@ -9,7 +9,9 @@
 
 import type { MascotMood, MascotState, RoastIntensity } from '../types';
 import { hourOfDay, MS } from '../time';
-import { dailyRoast, oneLiner, type RoastContext } from '../roast/engine';
+import { domainDisplayName } from '../urls';
+import { formatCount, formatDurationFor } from '../../i18n/units';
+import { dailyRoast, oneLiner, type RoastContext, type RoastLocale } from '../roast/engine';
 import { topDomain } from '../aggregations';
 
 /** Derive the mascot's mood from real, current stats. */
@@ -29,35 +31,73 @@ export function deriveMood(ctx: RoastContext): MascotMood {
   return 'idle';
 }
 
+interface MoodLines {
+  sleepy: (hour: string) => string;
+  celebrate: string;
+  shocked: (total: string, site: string) => string;
+  shockedNoSite: (total: string) => string;
+  judging: string;
+  neutral: string;
+  happy: string;
+  idle: string;
+}
+
+const LINES: Record<RoastLocale, MoodLines> = {
+  en: {
+    sleepy: (hour) => `It's ${hour} AM. I am a pixel. Even I have a bedtime.`,
+    celebrate: 'Look at you, touching grass! I will remember this day forever. (I have no memory.)',
+    shocked: (total, site) =>
+      `${total} online?! I have run out of judging faces. ${site} must be so proud.`,
+    shockedNoSite: (total) =>
+      `${total} online. I am speechless. I am a mute pixel. I am STILL speechless.`,
+    judging: 'Hmm. I have seen your browser history. I have questions. So many questions.',
+    neutral: 'Reasonable usage today. I am bored. Do something funny so I can roast it.',
+    happy: 'A light browsing day! The sun is shining. Your inbox is still full, though.',
+    idle: 'Ping me when the drama starts.',
+  },
+  fa: {
+    sleepy: (hour) => `ساعت ${hour} بامداده. من یه پیکسلم، ولی حتی منم ساعت خواب دارم.`,
+    celebrate: 'ببین کی رفته هوا بخوره! این روز رو تا ابد یادم می‌مونه. (من حافظه ندارم.)',
+    shocked: (total, site) =>
+      `${total} آنلاین؟! دیگه قیافه‌ی قضاوت‌گر کم آوردم. ${site} حتماً خیلی بهت افتخار می‌کنه.`,
+    shockedNoSite: (total) => `${total} آنلاین. زبونم بند اومده. یه پیکسل لالم. هنوزم زبونم بنده.`,
+    judging: 'هوم. تاریخچه‌ی مرورگرت رو دیدم. سؤال دارم. کلی سؤال.',
+    neutral: 'امروز معقول بودی. حوصله‌م سر رفت. یه کار خنده‌دار بکن که یه تیکه بندازم.',
+    happy: 'امروز سبک گذشت! آفتاب درومده. صندوق ایمیلت ولی هنوز پره.',
+    idle: 'هر وقت ماجرا شروع شد صدام کن.',
+  },
+};
+
 /** What the mascot says right now (mood line + real-data flavor). */
 export function mascotState(ctx: RoastContext, intensity: RoastIntensity): MascotState {
+  const locale: RoastLocale = ctx.locale === 'fa' ? 'fa' : 'en';
+  const lines = LINES[locale];
   const mood = deriveMood(ctx);
+  const total = formatDurationFor(ctx.today?.totalMs ?? 0, locale);
   const top = topDomain(ctx.today);
   let line: string;
 
   switch (mood) {
     case 'sleepy':
-      line = 'It is 3 AM. I am a pixel. Even I have a bedtime.';
+      line = lines.sleepy(formatCount(hourOfDay(ctx.now), locale));
       break;
     case 'celebrate':
-      line = 'Look at you, touching grass! I will remember this day forever. (I have no memory.)';
+      line = lines.celebrate;
       break;
     case 'shocked':
-      line = top
-        ? `Six hours?! I have run out of judging faces. ${top.domain} must be so proud.`
-        : 'Six hours online. I am speechless. I am a mute pixel. I am STILL speechless.';
+      line = top ? lines.shocked(total, domainDisplayName(top.domain)) : lines.shockedNoSite(total);
       break;
     case 'judging':
-      line = 'Hmm. I have seen your browser history. I have questions. So many questions.';
+      line = lines.judging;
       break;
     case 'neutral':
-      line = 'Reasonable usage today. I am bored. Do something funny so I can roast it.';
+      line = lines.neutral;
       break;
     case 'happy':
-      line = 'A light browsing day! The sun is shining. Your inbox is still full, though.';
+      line = lines.happy;
       break;
     default:
-      line = oneLiner(ctx) || 'Ping me when the drama starts.';
+      line = oneLiner(ctx) || lines.idle;
   }
 
   // On quiet days, fall back to the rotating one-liner to keep it fresh.

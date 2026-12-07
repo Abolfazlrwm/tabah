@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WebsitesTab } from '../src/dashboard/tabs/WebsitesTab';
 import { SettingsTab } from '../src/dashboard/tabs/SettingsTab';
+import { HourHeatmap, cellAlpha } from '../src/components/heatmap';
 import { buildExportBundle } from '../src/core/transfer';
 import { buildDemoData } from '../src/store/demoData';
 import { useAppStore } from '../src/store/useAppStore';
@@ -51,6 +52,42 @@ describe('WebsitesTab', () => {
       expect(within(screen.getByRole('list')).queryAllByRole('button')).toHaveLength(0);
       expect(screen.getByText(/Roasts are about today/)).toBeInTheDocument();
     }
+  });
+});
+
+describe('hour-by-hour heatmap (Insights)', () => {
+  it('draws 7 × 24 cells and names the busiest hour for screen readers', () => {
+    const { rhythm } = useAppStore.getState();
+    expect(rhythm.peak).not.toBeNull();
+    render(<HourHeatmap rhythm={rhythm} />);
+    const map = screen.getByRole('img', { name: /Heatmap of average browsing time/ });
+    expect(map.querySelectorAll('span[title]')).toHaveLength(7 * 24);
+    expect(screen.getByText(/Prime time:/)).toBeInTheDocument();
+    // The busiest cell is drawn at full strength.
+    const full = [...map.querySelectorAll<HTMLElement>('span[title]')].filter((cell) =>
+      cell.style.backgroundColor.includes('/ 1)'),
+    );
+    expect(full.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('explains itself before any hourly data exists', () => {
+    render(<HourHeatmap rhythm={{ grid: [], coveredDays: 0, peak: null }} />);
+    expect(screen.queryByRole('img', { name: /Heatmap/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Your hourly rhythm starts today/)).toBeInTheDocument();
+  });
+
+  it('says how few days a young rhythm rests on', () => {
+    const { rhythm } = useAppStore.getState();
+    render(<HourHeatmap rhythm={{ ...rhythm, coveredDays: 1 }} />);
+    expect(screen.getByText(/Based on 1 day so far/)).toBeInTheDocument();
+  });
+
+  it('cell strength is zero for empty hours and full at the peak', () => {
+    expect(cellAlpha(0, 100)).toBe(0);
+    expect(cellAlpha(10, 0)).toBe(0);
+    expect(cellAlpha(100, 100)).toBe(1);
+    expect(cellAlpha(1, 100)).toBeGreaterThan(0.12);
+    expect(cellAlpha(500, 100)).toBe(1);
   });
 });
 

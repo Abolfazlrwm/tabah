@@ -1,5 +1,5 @@
 /**
- * TABAH! — Insights tab: weekly roast, weekday rhythm, challenges, streak.
+ * TABAH! — Insights tab: weekly roast, weekday and hourly rhythm, challenges, streak.
  */
 
 import { useMemo } from 'react';
@@ -7,6 +7,7 @@ import { BarChart3, CheckCircle2, Circle, Flame, Sparkles, Target } from 'lucide
 import { useAppStore, roastContext } from '../../store/useAppStore';
 import { Card, Chip, Duration, ProgressBar, SectionTitle } from '../../components/ui';
 import { WeekdayAverageChart } from '../../components/charts';
+import { HourHeatmap } from '../../components/heatmap';
 import { MS } from '../../core/time';
 import { formatNumber, formatPercent, t, tp } from '../../i18n';
 import { formatDate, formatDuration } from '../../i18n/format';
@@ -139,6 +140,12 @@ export function InsightsTab() {
           </div>
         </Card>
       </div>
+
+      {/* Hour-by-hour rhythm */}
+      <Card>
+        <SectionTitle title={t('insights.hours')} hint={t('insights.hoursHint')} />
+        <HourHeatmap rhythm={snap.rhythm} />
+      </Card>
 
       {/* Daily challenges */}
       <Card>

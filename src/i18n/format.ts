@@ -90,6 +90,11 @@ export function formatTime(value: number): string {
   return dateFormat({ hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
+/** A local hour of the day as the locale writes it: "9 PM" · "۲۱". */
+export function formatHour(hour: number): string {
+  return dateFormat({ hour: 'numeric' }).format(new Date(2023, 0, 1, hour));
+}
+
 /** Weekday name for a JS day index (0 = Sunday). */
 export function weekdayName(
   dayIndex: number,

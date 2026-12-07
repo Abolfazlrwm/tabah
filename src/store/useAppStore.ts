@@ -23,7 +23,14 @@ import type {
   TrackingState,
 } from '../core/types';
 import { TabahStore, defaultProfile, defaultSettings } from '../core/storage';
-import { aggregateDay, aggregateRange, trailingDayKeys, topDomain } from '../core/aggregations';
+import {
+  aggregateDay,
+  aggregateRange,
+  hourlyRhythm,
+  trailingDayKeys,
+  topDomain,
+  type HourlyRhythm,
+} from '../core/aggregations';
 import { dayKey, dayStart, prevDayKey, seededRandom } from '../core/time';
 import { isExcluded, normalizeExclusionPattern } from '../core/urls';
 import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
@@ -88,6 +95,8 @@ export interface AppSnapshot {
   usualDayMs: number;
   /** Last 14 day slots incl. zero-usage days — chart-friendly. */
   history14: DayAggregate[];
+  /** When you browse: weekday × hour averages over the last 4 weeks. */
+  rhythm: HourlyRhythm;
   /** Today's domains by most recent visit (recent activity feed). */
   recentActivity: { domain: string; lastVisit: number; visits: number }[];
   profile: Profile;
@@ -209,6 +218,9 @@ function emptyAggregate(dateKey: string): DayAggregate {
   return { date: dateKey, totalMs: 0, visits: 0, domains: [] };
 }
 
+/** Four weeks: every weekday is averaged over (up to) four samples. */
+const RHYTHM_DAYS = 28;
+
 function deriveSnapshot(
   data: TabahData,
   now: number,
@@ -280,6 +292,7 @@ function deriveSnapshot(
     last30,
     usualDayMs: previous7.dailyAvgMs,
     history14,
+    rhythm: hourlyRhythm(data.days, trailingDayKeys(todayKey, RHYTHM_DAYS)),
     recentActivity,
     profile: data.profile,
     settings: data.settings,
@@ -335,6 +348,7 @@ const initialSnapshot: AppSnapshot = {
   last30: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
   usualDayMs: 0,
   history14: [],
+  rhythm: { grid: [], coveredDays: 0, peak: null },
   recentActivity: [],
   profile: { ...defaultProfile() },
   settings: { ...defaultSettings() },

@@ -170,7 +170,7 @@ export const fa: Record<MessageKey, string> = {
   'insights.challengesCount': '{done} از {total}',
   'insights.challengesEmpty':
     'چالش‌ها بعد از اولین روز ثبت ظاهر می‌شوند — برای هدف منصفانه، به عددهای واقعی دیروز نیاز دارند.',
-  'insights.target': 'هدف: {time}',
+  'insights.target': 'هدف: {value}',
   'insights.done': 'انجام شد! +{xp} امتیاز',
   'insights.byNumbers': 'به زبان عدد',
   'insights.byNumbersHint': 'چند واقعیت کوچک و صادقانه از ۱۴ روز اخیرت',

@@ -5,7 +5,14 @@ import { challengeDescription, challengeTitle } from '../src/core/gamification/c
 import { achievementDescription, achievementName } from '../src/core/gamification/achievementText';
 import { levelForXp, levelProgress, xpForLevel, awardXp } from '../src/core/gamification/xp';
 import { ACHIEVEMENTS, evaluateAchievements, ACHIEVEMENT_MAP } from '../src/core/gamification/achievements';
-import { CHALLENGES, CHALLENGE_MAP, generateDailyChallenges, isLateInDay } from '../src/core/gamification/challenges';
+import {
+  CHALLENGES,
+  CHALLENGE_MAP,
+  challengeMet,
+  generateDailyChallenges,
+  isLateInDay,
+  withinTarget,
+} from '../src/core/gamification/challenges';
 import { dayKey, MS, prevDayKey } from '../src/core/time';
 import { localTime } from './helpers';
 import type { DayStats, TabahData } from '../src/core/types';
@@ -212,8 +219,36 @@ describe('daily challenges', () => {
     const yesterday = { date: '2026-06-15', totalMs: 3 * MS.hour, visitCount: 10, byDomain: {} };
     const target = def?.target(yesterday);
     expect(target).toBe(3 * MS.hour);
-    expect(def?.check(today, target as number, isLateInDay(morning))).toBe(false);
-    expect(def?.check(today, target as number, isLateInDay(evening))).toBe(true);
+    expect(challengeMet(def!, today, target as number, isLateInDay(morning))).toBe(false);
+    expect(challengeMet(def!, today, target as number, isLateInDay(evening))).toBe(true);
+  });
+
+  it('each challenge measures what its title caps', () => {
+    const today = {
+      date: '2026-06-16',
+      totalMs: 4 * MS.hour,
+      visitCount: 23,
+      byDomain: {
+        'youtube.com': { domain: 'youtube.com', ms: 2.5 * MS.hour, visits: 9, firstVisit: 1, lastVisit: 2 },
+        'github.com': { domain: 'github.com', ms: 1.5 * MS.hour, visits: 14, firstVisit: 1, lastVisit: 2 },
+      },
+    };
+    const measure = (id: string) => CHALLENGE_MAP.get(id)!.measure(today);
+    expect(measure('stay-under')).toBe(4 * MS.hour);
+    expect(measure('beat-yesterday')).toBe(4 * MS.hour);
+    // Regression: the progress bar compared the per-site cap with today's TOTAL.
+    expect(measure('no-binge')).toBe(2.5 * MS.hour);
+    expect(measure('focus-sites')).toBe(2);
+    expect(measure('no-tab-storm')).toBe(23);
+  });
+
+  it('"N or fewer" accepts N; "under N" does not', () => {
+    const focus = CHALLENGE_MAP.get('focus-sites')!;
+    const storm = CHALLENGE_MAP.get('no-tab-storm')!;
+    expect(withinTarget(focus, 6, 6)).toBe(true);
+    expect(withinTarget(focus, 7, 6)).toBe(false);
+    expect(withinTarget(storm, 12, 12)).toBe(false);
+    expect(withinTarget(storm, 11, 12)).toBe(true);
   });
 });
 

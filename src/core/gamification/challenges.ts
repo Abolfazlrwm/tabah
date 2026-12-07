@@ -18,10 +18,15 @@ export interface ChallengeDef {
   /** Compute today's target from yesterday's REAL data; null = not offered today. */
   target: (yesterday: DayStats | null) => number | null;
   /**
-   * Completion check. `lateInDay` gates comparisons against a full previous
-   * day so a challenge can't complete at 00:30 AM.
+   * Today's value the target caps — total time, the top site's time, sites
+   * visited, tab switches. The single source for both certification and
+   * the progress shown to the user, so the two can never disagree.
    */
-  check: (today: DayStats, target: number, lateInDay: boolean) => boolean;
+  measure: (today: DayStats) => number;
+  /** "N or fewer" (the target itself is fine) rather than "under N". */
+  inclusive?: boolean;
+  /** Real usage a day needs before it can be certified: an empty day is absence, not success. */
+  minUsageMs: number;
 }
 
 function round15(min: number): number {
@@ -31,6 +36,12 @@ function round15(min: number): number {
 /** "Evening" threshold for full-day comparisons. */
 const EVENING_HOUR = 20;
 
+function topSiteMs(day: DayStats): number {
+  let top = 0;
+  for (const d of Object.values(day.byDomain)) top = Math.max(top, d.ms);
+  return top;
+}
+
 export const CHALLENGES: ChallengeDef[] = [
   {
     id: 'stay-under',
@@ -39,7 +50,8 @@ export const CHALLENGES: ChallengeDef[] = [
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return 2 * MS.hour;
       return round15((yesterday.totalMs * 0.8) / MS.minute) * MS.minute;
     },
-    check: (today, target, lateInDay) => lateInDay && today.totalMs > 0 && today.totalMs < target,
+    measure: (today) => today.totalMs,
+    minUsageMs: 1,
   },
   {
     id: 'beat-yesterday',
@@ -48,7 +60,8 @@ export const CHALLENGES: ChallengeDef[] = [
       if (!yesterday || yesterday.totalMs < 30 * MS.minute) return null;
       return yesterday.totalMs;
     },
-    check: (today, target, lateInDay) => lateInDay && today.totalMs > 0 && today.totalMs < target,
+    measure: (today) => today.totalMs,
+    minUsageMs: 1,
   },
   {
     id: 'no-binge',
@@ -58,19 +71,16 @@ export const CHALLENGES: ChallengeDef[] = [
       if (!top) return null;
       return round15(Math.max(45, (top.ms / MS.minute) * 1.2)) * MS.minute;
     },
-    check: (today, target, lateInDay) => {
-      if (!lateInDay || today.totalMs < 15 * MS.minute) return false;
-      let top = 0;
-      for (const d of Object.values(today.byDomain)) top = Math.max(top, d.ms);
-      return top < target;
-    },
+    measure: topSiteMs,
+    minUsageMs: 15 * MS.minute,
   },
   {
     id: 'focus-sites',
     unit: 'count',
     target: () => 6,
-    check: (today, target, lateInDay) =>
-      lateInDay && today.totalMs >= 30 * MS.minute && Object.keys(today.byDomain).length <= target,
+    measure: (today) => Object.keys(today.byDomain).length,
+    inclusive: true,
+    minUsageMs: 30 * MS.minute,
   },
   {
     id: 'no-tab-storm',
@@ -79,10 +89,30 @@ export const CHALLENGES: ChallengeDef[] = [
       const base = yesterday?.visitCount ?? 0;
       return Math.min(60, Math.max(12, base + 5));
     },
-    check: (today, target, lateInDay) =>
-      lateInDay && today.totalMs >= 30 * MS.minute && today.visitCount < target,
+    measure: (today) => today.visitCount,
+    minUsageMs: 30 * MS.minute,
   },
 ];
+
+/** Is `current` still inside the target ("under N", or "N or fewer")? */
+export function withinTarget(def: ChallengeDef, current: number, target: number): boolean {
+  return def.inclusive ? current <= target : current < target;
+}
+
+/**
+ * Is the challenge met? `lateInDay` gates the comparison to a full day, so
+ * a challenge can't complete at 00:30 AM.
+ */
+export function challengeMet(
+  def: ChallengeDef,
+  today: DayStats,
+  target: number,
+  lateInDay: boolean,
+): boolean {
+  return (
+    lateInDay && today.totalMs >= def.minUsageMs && withinTarget(def, def.measure(today), target)
+  );
+}
 
 export const CHALLENGE_MAP = new Map(CHALLENGES.map((c) => [c.id, c]));
 

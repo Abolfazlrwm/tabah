@@ -168,7 +168,7 @@ export const en = {
   'insights.challengesCount': '{done}/{total}',
   'insights.challengesEmpty':
     "Challenges appear after your first day of tracking — they need yesterday's real numbers as fair targets.",
-  'insights.target': 'target {time}',
+  'insights.target': 'target {value}',
   'insights.done': 'Done! +{xp} XP',
   'insights.byNumbers': 'By the numbers',
   'insights.byNumbersHint': 'Little honest facts about your last 14 days',

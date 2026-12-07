@@ -129,3 +129,20 @@ describe('service worker wording', () => {
     expect(achievementNotice('fa', 'unknown', undefined).title).toBe('🏆 دستاورد جدید!');
   });
 });
+
+describe('challenge progress in the snapshot', () => {
+  it('each card measures what its title caps, like certification does', async () => {
+    const snap = await fresh();
+    const byId = new Map(snap.challenges.map((c) => [c.id, c]));
+    const today = snap.today!;
+    // The demo's set: stay-under, no-binge, no-tab-storm.
+    expect(byId.get('stay-under')?.current).toBe(today.totalMs);
+    // Regression: "every site under X" showed today's TOTAL against the per-site cap.
+    expect(byId.get('no-binge')?.current).toBe(today.domains[0]!.ms);
+    expect(byId.get('no-binge')?.current).toBeLessThan(today.totalMs);
+    expect(byId.get('no-tab-storm')?.current).toBe(today.visits);
+    for (const c of snap.challenges) {
+      expect(c.over).toBe(c.id === 'focus-sites' ? c.current > c.target : c.current >= c.target);
+    }
+  });
+});

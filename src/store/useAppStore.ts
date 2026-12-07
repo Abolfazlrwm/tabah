@@ -29,7 +29,7 @@ import { isExcluded, normalizeExclusionPattern } from '../core/urls';
 import { purgeSiteHistory, type PurgeResult } from '../core/privacy';
 import { clampMinutes } from '../core/limits';
 import { levelProgress, type LevelProgress } from '../core/gamification/xp';
-import { CHALLENGE_MAP } from '../core/gamification/challenges';
+import { CHALLENGE_MAP, withinTarget } from '../core/gamification/challenges';
 import { challengeDescription, challengeTitle } from '../core/gamification/challengeText';
 import { ACHIEVEMENTS } from '../core/gamification/achievements';
 import type { RoastContext } from '../core/roast/engine';
@@ -56,6 +56,10 @@ export interface ChallengeView {
   status: ChallengeState['status'];
   /** Real numeric target (ms or count) for progress bars. */
   target: number;
+  /** Today's value against the target, measured exactly as certification does. */
+  current: number;
+  /** `current` is already past the target. */
+  over: boolean;
   unit: 'ms' | 'count';
 }
 
@@ -222,18 +226,22 @@ function deriveSnapshot(
   );
 
   const yesterdayStats = data.days[yesterdayKey] ?? null;
-  const challenges =
+  const measuredDay = todayStats ?? { date: todayKey, totalMs: 0, visitCount: 0, byDomain: {} };
+  const challenges: ChallengeView[] =
     data.profile.challenges.date === todayKey
       ? data.profile.challenges.items.map((item) => {
           const def = CHALLENGE_MAP.get(item.id);
           const target = def?.target(yesterdayStats) ?? 0;
+          const current = def ? def.measure(measuredDay) : 0;
           return {
             id: item.id,
             title: def ? challengeTitle(def, target, locale) : item.id,
             description: def ? challengeDescription(def, locale) : '',
             status: item.status,
             target,
-            unit: def?.unit ?? ('ms' as const),
+            current,
+            over: def ? !withinTarget(def, current, target) : false,
+            unit: def?.unit ?? 'ms',
           };
         })
       : [];

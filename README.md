@@ -30,6 +30,10 @@ TABAH! counts the time you spend on each site, shows it in a proper dashboard, a
 | --- | --- |
 | ![Achievements](docs/screenshots/dashboard-achievements.png) | ![Settings](docs/screenshots/dashboard-settings.png) |
 
+| In Persian (فارسی), right to left |
+| --- |
+| ![The dashboard in Persian](docs/screenshots/fa/dashboard-overview.png) |
+
 Screenshots use the demo's sample data. The installed extension only ever shows your own browsing.
 </details>
 

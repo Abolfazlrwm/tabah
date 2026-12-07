@@ -9,6 +9,14 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Recharts 3 adds ~17 KB gzipped (+15%) to the dashboard chunk with no
+      # feature this product uses; 2.x has no known vulnerabilities. Revisit
+      # when 3.x slims down or 2.x stops receiving fixes. Patch and minor
+      # updates within 2.x still arrive.
+      - dependency-name: recharts
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
     commit-message:

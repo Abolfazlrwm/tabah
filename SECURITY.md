@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| latest tagged release (v1.2.x and later) | ✅ |
-| older tagged releases | ❌ — please update |
+| the latest release | ✅ |
+| older releases | ❌ — please update first |
 
 ## Reporting a vulnerability
 
@@ -21,6 +21,26 @@ hostname, exfiltrate data, or a supply-chain issue in the build), please report 
 
 You will get a response within a few days. If the report is confirmed, a patched
 version is released and you are credited (unless you prefer to stay anonymous).
+
+## How the extension is hardened
+
+- **No network, no host permissions.** The manifest asks for no host access and the
+  code makes no requests; fonts and icons ship inside the package.
+- **A strict page policy.** Extension pages run under
+  `script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+  `npm run verify` fails a build that loosens it, and the browser smoke test fails on any
+  policy violation a page reports.
+- **No HTML sinks.** Everything renders through React; ESLint rejects `innerHTML`,
+  `outerHTML`, `insertAdjacentHTML` and `dangerouslySetInnerHTML` in `src/`.
+- **Untrusted input is validated at the edge.** Stored data, imported files and messages
+  to the service worker pass strict sanitizers (prototype-shaped keys, hostnames, number
+  ranges, sizes) before anything is stored or acted on — see `tests/hostnames.test.ts`,
+  `tests/messages.test.ts`, `tests/transfer.test.ts` and the property tests.
+- **Supply chain.** CodeQL (security-extended queries) scans the TypeScript and the
+  workflows on every pull request and weekly; GitHub Actions are pinned to commit SHAs
+  with least-privilege tokens and no persisted credentials; `npm audit` gates CI;
+  Dependabot alerts, security updates and version updates are on; secret scanning with
+  push protection is enabled.
 
 ## What is in scope
 

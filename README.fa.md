@@ -7,6 +7,7 @@
 [English](README.md) | **فارسی**
 
 [![CI](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml/badge.svg)](https://github.com/Abolfazlrwm/tabah/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/tabah?display_name=tag&label=release&logo=github)](https://github.com/Abolfazlrwm/tabah/releases/latest)
 [![License](https://img.shields.io/github/license/Abolfazlrwm/tabah?color=blue)](LICENSE)
 

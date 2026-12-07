@@ -119,16 +119,16 @@ describe('day math across DST transitions (America/New_York)', () => {
   it('splitAcrossDays books a 90s midnight crossing on both sides (fall-back)', () => {
     const t0 = localTime(2026, 10, 31, 23, 59, 0);
     expect(splitAcrossDays(t0, 90_000)).toEqual([
-      { day: '2026-10-31', ms: 60_000 },
-      { day: '2026-11-01', ms: 30_000 },
+      { day: '2026-10-31', start: t0, ms: 60_000 },
+      { day: '2026-11-01', start: t0 + 60_000, ms: 30_000 },
     ]);
   });
 
   it('splitAcrossDays books a 90s midnight crossing on both sides (spring-forward)', () => {
     const t0 = localTime(2026, 3, 8, 23, 59, 0);
     expect(splitAcrossDays(t0, 90_000)).toEqual([
-      { day: '2026-03-08', ms: 60_000 },
-      { day: '2026-03-09', ms: 30_000 },
+      { day: '2026-03-08', start: t0, ms: 60_000 },
+      { day: '2026-03-09', start: t0 + 60_000, ms: 30_000 },
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultData, defaultProfile } from '../src/core/storage';
+import { defaultData, defaultProfile, defaultSettings } from '../src/core/storage';
 import { runGamification, DAILY_BONUS_XP } from '../src/core/gamification/engine';
 import { challengeDescription, challengeTitle } from '../src/core/gamification/challengeText';
 import { achievementDescription, achievementName } from '../src/core/gamification/achievementText';
@@ -8,7 +8,7 @@ import { ACHIEVEMENTS, evaluateAchievements, ACHIEVEMENT_MAP } from '../src/core
 import { CHALLENGES, CHALLENGE_MAP, generateDailyChallenges, isLateInDay } from '../src/core/gamification/challenges';
 import { dayKey, MS, prevDayKey } from '../src/core/time';
 import { localTime } from './helpers';
-import type { TabahData } from '../src/core/types';
+import type { DayStats, TabahData } from '../src/core/types';
 
 function rig(now: number): TabahData {
   return defaultData(now);
@@ -399,5 +399,64 @@ describe('challenge evaluation skips what it cannot judge', () => {
     expect(result.completedChallenges).not.toContain('retired-challenge');
     expect(data.profile.challenges.date).toBe(today);
     expect(data.profile.challenges.items.map((i) => i.id)).not.toContain('retired-challenge');
+  });
+});
+
+describe('time-of-day achievements', () => {
+  /** A day whose sites were first/last seen at the given local times. */
+  function day(visits: [domain: string, first: number, last: number][]): DayStats {
+    const byDomain: DayStats['byDomain'] = {};
+    for (const [domain, firstVisit, lastVisit] of visits) {
+      byDomain[domain] = { domain, ms: 10 * MS.minute, visits: 1, firstVisit, lastVisit };
+    }
+    const date = dayKey(visits[0]![1] || localTime(2026, 6, 16, 12, 0));
+    return { date, totalMs: 10 * MS.minute * visits.length, visitCount: visits.length, byDomain };
+  }
+
+  function unlocked(today: DayStats): string[] {
+    return evaluateAchievements({
+      today,
+      yesterday: null,
+      week: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
+      history: [{ date: today.date, totalMs: today.totalMs }],
+      profile: defaultProfile(),
+      settings: defaultSettings(),
+      now: localTime(2026, 6, 16, 12, 0),
+    });
+  }
+
+  const at = (h: number, m = 0) => localTime(2026, 6, 16, h, m);
+
+  it('early bird: the day starts between 4 and 6 AM', () => {
+    expect(unlocked(day([['news.example', at(5, 10), at(5, 40)]]))).toContain('early-bird');
+    expect(unlocked(day([['news.example', at(4, 0), at(4, 20)]]))).toContain('early-bird');
+    expect(unlocked(day([['news.example', at(6, 0), at(6, 30)]]))).not.toContain('early-bird');
+  });
+
+  it('a late session running past midnight is a night owl, never an early bird', () => {
+    // Regression: any first visit before 6 AM counted — so 23:50 → 00:10
+    // unlocked the sunrise badge. The day's FIRST activity decides.
+    const lateNight = day([
+      ['video.example', at(0, 0), at(0, 10)],
+      ['news.example', at(5, 30), at(5, 45)],
+    ]);
+    expect(unlocked(lateNight)).not.toContain('early-bird');
+
+    const threeAm = day([['video.example', at(3, 0), at(3, 20)]]);
+    expect(unlocked(threeAm)).toContain('night-owl');
+    expect(unlocked(threeAm)).not.toContain('early-bird');
+  });
+
+  it('night owl covers 1:00–4:59 by the last visit', () => {
+    expect(unlocked(day([['a.example', at(0, 30), at(1, 0)]]))).toContain('night-owl');
+    expect(unlocked(day([['a.example', at(4, 0), at(4, 59)]]))).toContain('night-owl');
+    expect(unlocked(day([['a.example', at(0, 10), at(0, 50)]]))).not.toContain('night-owl');
+    expect(unlocked(day([['a.example', at(9, 0), at(23, 0)]]))).not.toContain('night-owl');
+  });
+
+  it('unknown timestamps (0) never count as a time of day', () => {
+    const unknown = day([['a.example', 0, 0]]);
+    expect(unlocked(unknown)).not.toContain('early-bird');
+    expect(unlocked(unknown)).not.toContain('night-owl');
   });
 });

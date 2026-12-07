@@ -7,7 +7,9 @@
  *   2. the dashboard overview (dark theme),
  *   3. the dashboard overview flipped to the light theme (the same
  *      `theme-light` class the store's real toggle applies),
- *   4. the Settings tab in both themes (forms, dialogs, live status text).
+ *   4. the Settings tab in both themes (forms, dialogs, live status text),
+ *   5. the popup, overview and Settings again in Persian — right-to-left,
+ *      Persian font — after switching the language through the real control.
  *
  * Exits 1 on any critical/serious violation. Moderate/minor findings are
  * reported for triage but do not fail the run.
@@ -49,9 +51,11 @@ try {
   if (!sw) throw new Error('no MV3 service worker — cannot audit');
   const extensionId = new URL(sw.url()).host;
 
-  async function audit(label, url, { light = false, tab = null } = {}) {
+  async function audit(label, url, { light = false, tab = null, dir = 'ltr' } = {}) {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
+    // Audit the layout the label claims: wait for the stored language to apply.
+    await page.waitForFunction((want) => document.documentElement.dir === want, dir, { timeout: 5000 });
     if (tab) {
       // Navigate like a user: the dashboard nav exposes each section by name.
       await page.getByRole('button', { name: tab, exact: true }).first().click();
@@ -109,6 +113,24 @@ try {
   await audit('dashboard settings (light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
     light: true,
     tab: 'Settings',
+  });
+
+  // Persian: switch the stored language through the real Settings control.
+  const switcher = await context.newPage();
+  await switcher.goto(`chrome-extension://${extensionId}/src/dashboard/index.html`, { waitUntil: 'networkidle' });
+  await switcher.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await switcher.getByRole('button', { name: /فارسی/ }).click();
+  await switcher.waitForFunction(() => document.documentElement.dir === 'rtl', null, { timeout: 5000 });
+  await switcher.close();
+
+  await audit('popup (Persian, dark)', `chrome-extension://${extensionId}/src/popup/index.html`, { dir: 'rtl' });
+  await audit('dashboard overview (Persian, dark)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
+    dir: 'rtl',
+  });
+  await audit('dashboard settings (Persian, light)', `chrome-extension://${extensionId}/src/dashboard/index.html`, {
+    dir: 'rtl',
+    light: true,
+    tab: 'تنظیمات',
   });
 } catch (err) {
   console.error('HARNESS ERROR:', err.message);

@@ -4,6 +4,10 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-07
+
+TABAH! now speaks Persian, with a real right-to-left layout, and the work to get there fixed several places where the roasts and stats were not telling the whole truth. No schema change: existing data loads unchanged.
+
 ### Added
 - **Persian (فارسی) interface.** The popup, the dashboard, notifications and the toolbar tooltip all speak Persian, with a real right-to-left layout, Persian digits, Solar Hijri dates and Saturday-first weeks. Charts mirror too, so time reads right to left. The language follows the browser; Settings → Appearance → Language overrides it.
 - **Roasts written for Persian readers**, not translated line by line, with their own jokes for the sites Persian users actually open: Aparat, Digikala, Divar, Torob, Telegram, Eitaa, Filimo, Namava, Varzesh3 and more. The mascot, achievements and daily challenges speak Persian too.
@@ -15,7 +19,8 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 - English users download nothing extra: Persian text is a separate chunk loaded only in Persian sessions, and the sample data behind the web preview has left the extension's main bundle.
 - Headline durations set their units small (6h 43m), so long values stay on one line in either language.
 - Import errors, export results and every status message are translated, and counts use real plurals ("1 day", "3 days") instead of "day(s)".
-- Toolchain: Vite 8, Vitest 5 and React plugin 6; `npm audit` reports 0 vulnerabilities (was 11). Development needs Node 20.19+.
+- Toolchain: Vite 8, Vitest 5 and React plugin 6; ESLint 10 and globals 17; `npm audit` reports 0 vulnerabilities (was 11). Development needs Node 20.19+.
+- Screenshots, Web Store frames and the social preview are now generated from the real build (`npm run screenshots`), in English and Persian. The old ones predated several fixes; the landing page also lists daily limits and the Persian interface. All images together shrank from 9.95 MB to 2.61 MB.
 
 ### Fixed
 - **The weekly roast quoted today's total as the week's**, and named today's top site as the week's. It now uses the trailing week's own total and top site.
@@ -32,7 +37,8 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 ### Internal
 - Challenge and achievement definitions now hold only logic; their display text lives next to its translation, so the service worker no longer bundles descriptions it never shows.
 - Gamification no longer imports from the background tracker, and the store hands components a fully typed roast context.
-- Removed dead code: an import error that could never fire, unused re-exports and a superseded display helper.
+- Removed dead code: an import error that could never fire, unused re-exports, a superseded display helper and an unused, misleading achievement helper. ESLint 10's `no-useless-assignment` rule found two dead stores.
+- Recharts stays on 2.x: version 3 adds 17 KB gzipped (+15%) to the dashboard for nothing this product uses, and 2.15 has no known vulnerabilities. Dependabot now skips Recharts majors, with the reason recorded in its config.
 - New tests cover dictionary completeness, Persian roasts (including the no-invented-numbers rule), the lazy language pack and its failure path, and a regression test for each fix above. The real-browser smoke test switches the UI to Persian through Settings, and the accessibility audit covers the Persian right-to-left screens.
 
 ## [1.9.0] — 2026-12-06

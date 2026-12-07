@@ -5,16 +5,8 @@ import { ACHIEVEMENTS } from '../src/core/gamification/achievements';
 describe('parseWorkerMessage', () => {
   it('accepts every documented message shape', () => {
     expect(parseWorkerMessage({ type: 'flush' })).toEqual({ type: 'flush' });
-    expect(parseWorkerMessage({ type: 'getSnapshot' })).toEqual({ type: 'getSnapshot' });
-    expect(parseWorkerMessage({ type: 'getRoast', kind: 'daily' })).toEqual({
-      type: 'getRoast',
-      kind: 'daily',
-    });
-    expect(parseWorkerMessage({ type: 'getRoast', kind: 'domain', domain: 'x.com' })).toEqual({
-      type: 'getRoast',
-      kind: 'domain',
-      domain: 'x.com',
-    });
+    // Extra fields are dropped, never passed through to the handler.
+    expect(parseWorkerMessage({ type: 'flush', evil: true })).toEqual({ type: 'flush' });
     expect(parseWorkerMessage({ type: 'achievementSeen', id: 'night-owl' })).toEqual({
       type: 'achievementSeen',
       id: 'night-owl',
@@ -34,7 +26,9 @@ describe('parseWorkerMessage', () => {
     42,
     {},
     { type: 'nope' },
-    { type: 'getRoast', kind: 'evil' },
+    // Retired: the pages never sent these, so the worker no longer accepts them.
+    { type: 'getSnapshot' },
+    { type: 'getRoast', kind: 'daily' },
     { type: 'achievementSeen' },
     { type: 'achievementSeen', id: '__proto__' },
     { type: 'achievementSeen', id: 'constructor' },

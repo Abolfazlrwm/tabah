@@ -5,7 +5,7 @@
  * demo mode (running outside an extension context) can be detected cleanly.
  */
 
-import type { PopupQuery } from '../core/types';
+import type { WorkerMessage } from '../core/types';
 
 /** True when running inside a real extension context (popup/dashboard/SW). */
 export function isExtensionContext(): boolean {
@@ -27,7 +27,7 @@ export async function openDashboard(): Promise<void> {
 }
 
 /** Send a typed message to the background worker; resolves with its reply. */
-export function sendToBackground<T>(message: PopupQuery): Promise<T | null> {
+export function sendToBackground<T>(message: WorkerMessage): Promise<T | null> {
   if (!isExtensionContext()) return Promise.resolve(null);
   try {
     return chrome.runtime.sendMessage(message) as Promise<T | null>;

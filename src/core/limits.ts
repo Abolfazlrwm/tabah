@@ -58,10 +58,27 @@ export function limitStatuses(
     .sort((a, b) => b.fraction - a.fraction);
 }
 
-/** Limits crossed today that have not been announced yet. */
+/**
+ * The key an announced limit is remembered by: site AND budget, so raising
+ * a limit you already passed re-arms its alert for the new budget.
+ */
+export function limitAlertKey(status: Pick<LimitStatus, 'pattern' | 'limitMs'>): string {
+  return `${status.pattern}@${status.limitMs}`;
+}
+
+/**
+ * Limits crossed today that have not been announced yet. `alreadyNotified`
+ * holds alert keys; a bare pattern (stored before keys carried the budget)
+ * still counts as announced, whatever the budget.
+ */
 export function newlyExceeded(
   statuses: LimitStatus[],
   alreadyNotified: readonly string[],
 ): LimitStatus[] {
-  return statuses.filter((s) => s.usedMs >= s.limitMs && !alreadyNotified.includes(s.pattern));
+  return statuses.filter(
+    (s) =>
+      s.usedMs >= s.limitMs &&
+      !alreadyNotified.includes(limitAlertKey(s)) &&
+      !alreadyNotified.includes(s.pattern),
+  );
 }

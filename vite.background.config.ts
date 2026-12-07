@@ -14,12 +14,13 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: false,
     sourcemap: false,
-    rollupOptions: {
-      input: { background: resolve(__dirname, 'src/background/index.ts') },
+    rolldownOptions: {
+      input: { background: resolve(import.meta.dirname, 'src/background/index.ts') },
       output: {
         entryFileNames: 'background.js',
         format: 'es',
-        inlineDynamicImports: true,
+        // One self-contained file: no shared chunks, no dynamic-import splits.
+        codeSplitting: false,
       },
     },
   },

@@ -304,8 +304,20 @@ describe('time properties', () => {
 describe('aggregation properties', () => {
   it('aggregateRange sums exactly the days inside the inclusive range', () => {
     fc.assert(
-      fc.property(ARB_DAYS, ARB_DAYKEY, ARB_DAYKEY, (days, a, b) => {
-        const [from, to] = dayDiff(a, b) >= 0 ? [a, b] : [b, a]; // dayDiff(a,b) = b − a
+      // Ranges start anywhere in 1970–2100 (every era's DST rules) but span at
+      // most 800 days — twice the 400-day retention window. Unbounded spans
+      // averaged ~40 years per run and made this property slow for no gain.
+      // Sample days are placed around the range (some inside, some just
+      // outside) so the sums are never trivially empty.
+      fc.property(
+        ARB_MS,
+        fc.integer({ min: 0, max: 800 }),
+        fc.array(fc.tuple(fc.integer({ min: -60, max: 860 }), ARB_CONSISTENT_DAY), { maxLength: 20 }),
+        (startMs, span, entries) => {
+        const days: Record<string, DayStats> = {};
+        for (const [offset, day] of entries) days[dayKey(startMs + offset * MS.day)] = day;
+        const from = dayKey(startMs);
+        const to = dayKey(startMs + span * MS.day);
         const agg = aggregateRange(days, from, to);
         const keys = rangeKeys(from, to);
         let totalMs = 0;
@@ -323,7 +335,8 @@ describe('aggregation properties', () => {
         expect(agg.visits).toBe(visits);
         expect(agg.dayCount).toBe(active);
         expect(agg.dailyAvgMs).toBe(active > 0 ? totalMs / active : 0);
-      })
+        }
+      )
     );
   });
 

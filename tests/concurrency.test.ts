@@ -157,3 +157,35 @@ describe('Tracker transitions are serialized', () => {
     expect(storage.sets - before).toBe(1);
   });
 });
+
+describe('a failed write never wedges or corrupts the tracker', () => {
+  class FlakyStorage extends FakeStorage {
+    failNext = false;
+    override async set(items: Record<string, unknown>) {
+      if (this.failNext) {
+        this.failNext = false;
+        throw new Error('QUOTA_BYTES quota exceeded');
+      }
+      return super.set(items);
+    }
+  }
+
+  it('the failed window is credited by the next transition — once', async () => {
+    const clock = new FakeClock(localTime(2026, 6, 15, 10, 0));
+    const storage = new FlakyStorage();
+    const store = new TabahStore(storage, () => clock.now());
+    const tracker = new Tracker(store, { now: clock.now });
+    await tracker.setActive('a.example.com');
+    clock.advance(30 * MS.second);
+    storage.failNext = true;
+    await expect(tracker.flush('alarm')).rejects.toThrow('quota');
+    // The queue keeps working and the in-memory segment did not advance, so
+    // the next heartbeat books both windows (60s) exactly once.
+    clock.advance(30 * MS.second);
+    expect((await tracker.flush('alarm')).creditedMs).toBe(MS.minute);
+    clock.advance(30 * MS.second);
+    expect((await tracker.flush('alarm')).creditedMs).toBe(30 * MS.second);
+    const today = (await store.load()).days[dayKey(clock.now())];
+    expect(today?.totalMs).toBe(90 * MS.second);
+  });
+});

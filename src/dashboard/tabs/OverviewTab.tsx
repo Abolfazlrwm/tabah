@@ -31,7 +31,7 @@ export function OverviewTab() {
   const total = snap.today?.totalMs ?? 0;
   const yesterdayMs = snap.yesterday?.totalMs ?? 0;
   const delta = total - yesterdayMs;
-  const weekAvg = snap.last7.dailyAvgMs;
+  const weekAvg = snap.usualDayMs;
   const top = snap.today?.domains[0] ?? null;
   const hasData = total > 0 || (snap.last7.totalMs ?? 0) > 0;
 

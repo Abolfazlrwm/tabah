@@ -80,6 +80,12 @@ export interface AppSnapshot {
   yesterday: DayAggregate | null;
   last7: PeriodAggregate;
   last30: PeriodAggregate;
+  /**
+   * Average active day over the 7 days BEFORE today: the baseline "today vs
+   * your usual day" compares against. last7 includes today, which would pull
+   * its own baseline toward itself.
+   */
+  usualDayMs: number;
   /** Last 14 day slots incl. zero-usage days — chart-friendly. */
   history14: DayAggregate[];
   /** Today's domains by most recent visit (recent activity feed). */
@@ -220,6 +226,11 @@ function deriveSnapshot(
     : null;
   const last7 = aggregateRange(data.days, trailingDayKeys(todayKey, 7)[0] ?? todayKey, todayKey);
   const last30 = aggregateRange(data.days, trailingDayKeys(todayKey, 30)[0] ?? todayKey, todayKey);
+  const previous7 = aggregateRange(
+    data.days,
+    trailingDayKeys(yesterdayKey, 7)[0] ?? yesterdayKey,
+    yesterdayKey,
+  );
 
   const history14: DayAggregate[] = trailingDayKeys(todayKey, 14).map((key) =>
     data.days[key] ? aggregateDay(data.days[key] as DayStats) : emptyAggregate(key),
@@ -267,6 +278,7 @@ function deriveSnapshot(
     yesterday,
     last7,
     last30,
+    usualDayMs: previous7.dailyAvgMs,
     history14,
     recentActivity,
     profile: data.profile,
@@ -321,6 +333,7 @@ const initialSnapshot: AppSnapshot = {
   yesterday: null,
   last7: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
   last30: { totalMs: 0, visits: 0, dayCount: 0, activeDays: [], domains: [], dailyAvgMs: 0 },
+  usualDayMs: 0,
   history14: [],
   recentActivity: [],
   profile: { ...defaultProfile() },

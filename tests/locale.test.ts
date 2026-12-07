@@ -146,3 +146,16 @@ describe('challenge progress in the snapshot', () => {
     }
   });
 });
+
+describe('the usual-day baseline', () => {
+  it('averages the 7 days BEFORE today, so today never skews its own baseline', async () => {
+    const snap = await fresh();
+    const todayKey = snap.history14[snap.history14.length - 1]!.date;
+    const previous = snap.history14.slice(-8, -1).filter((d) => d.totalMs > 0);
+    const expected = previous.reduce((sum, d) => sum + d.totalMs, 0) / previous.length;
+    expect(snap.usualDayMs).toBeCloseTo(expected, 6);
+    expect(previous.map((d) => d.date)).not.toContain(todayKey);
+    // last7 still describes "this week", today included.
+    expect(snap.last7.dayCount).toBe(snap.history14.slice(-7).filter((d) => d.totalMs > 0).length);
+  });
+});

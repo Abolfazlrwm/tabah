@@ -29,26 +29,12 @@ function topShare(day: DayStats): number {
   return top;
 }
 
-/** True when ANY tracked day matches the predicate (history includes today). */
-function anyDay(
-  ctx: AchievementContext,
-  predicate: (day: DayStats, date: string) => boolean,
-): boolean {
-  for (const { date } of ctx.history) {
-    const day = ctx.today?.date === date ? ctx.today : null;
-    const stats: DayStats | undefined = day ?? undefined;
-    if (stats && predicate(stats, date)) return true;
-  }
-  return false;
-}
-
 /**
- * NOTE on anyDay(): the history array carries day keys with totals, and
- * `ctx.today` holds the full DayStats for the current day. For past days the
- * achievement checks below only need aggregates available in history — the
- * domain-level predicates run on `ctx.today` / `ctx.yesterday` only. This
- * keeps evaluation cheap (no domain map is persisted per historical day after
- * pruning) while covering every fresh unlock case.
+ * Checks see full per-site stats only for `ctx.today` and `ctx.yesterday`;
+ * older days arrive as totals in `ctx.history`. Evaluation runs after every
+ * flush, so a domain-level unlock is caught on the day it happens (or, via
+ * `yesterday`, right after midnight) without keeping per-site maps for
+ * every past day.
  */
 export const ACHIEVEMENTS: AchievementDef[] = [
   {
@@ -211,5 +197,3 @@ export function evaluateAchievements(ctx: AchievementContext): string[] {
   }
   return unlocked;
 }
-
-export { anyDay };

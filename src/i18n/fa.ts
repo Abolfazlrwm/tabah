@@ -264,6 +264,7 @@ export const fa: Record<MessageKey, string> = {
   'settings.importNow': 'همین حالا وارد کن',
   'settings.replaceWarning':
     'حالت جایگزینی روزها، امتیاز و دستاوردهای فعلی‌ات را بازنویسی می‌کند. برگشت‌پذیر نیست.',
+  'settings.fileUnreadable': 'این فایل خوانده نشد. دوباره انتخابش کن.',
   'settings.fileTooLarge': 'این فایل برای خروجی \u2066TABAH!\u2069 بیش از حد بزرگ است.',
   'settings.eraseTitle': 'همه‌ی سابقه‌ی {site} پاک شود؟',
   'settings.eraseMessage':

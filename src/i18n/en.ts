@@ -264,6 +264,7 @@ export const en = {
   'settings.importNow': 'Import now',
   'settings.replaceWarning':
     'Replace mode overwrites your current days, XP and achievements. This cannot be undone.',
+  'settings.fileUnreadable': 'This file could not be read. Pick it again.',
   'settings.fileTooLarge': 'File is too large to be a TABAH! export.',
   'settings.eraseTitle': 'Erase all history for {site}?',
   'settings.eraseMessage':

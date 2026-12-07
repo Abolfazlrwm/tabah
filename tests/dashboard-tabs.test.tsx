@@ -4,8 +4,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WebsitesTab } from '../src/dashboard/tabs/WebsitesTab';
+import { SettingsTab } from '../src/dashboard/tabs/SettingsTab';
+import { buildExportBundle } from '../src/core/transfer';
+import { buildDemoData } from '../src/store/demoData';
 import { useAppStore } from '../src/store/useAppStore';
 
 beforeEach(async () => {
@@ -39,5 +42,39 @@ describe('WebsitesTab', () => {
       expect(within(screen.getByRole('list')).queryAllByRole('button')).toHaveLength(0);
       expect(screen.getByText(/Roasts are about today/)).toBeInTheDocument();
     }
+  });
+});
+
+describe('SettingsTab import', () => {
+  function fileInput(): HTMLInputElement {
+    return document.querySelector('input[type="file"]') as HTMLInputElement;
+  }
+
+  function exportFile(): File {
+    const json = JSON.stringify(buildExportBundle(buildDemoData()));
+    return new File([json], 'tabah.json', { type: 'application/json' });
+  }
+
+  it('clears the picker after every pick, so the same file can be picked again', async () => {
+    render(<SettingsTab />);
+    const input = fileInput();
+    fireEvent.change(input, { target: { files: [exportFile()] } });
+    await waitFor(() => expect(screen.getByText(/Valid TABAH! export found/)).toBeInTheDocument());
+    // Regression: the input kept the file, and browsers fire no change event
+    // for the same file twice — re-picking after Cancel did nothing.
+    expect(input.value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Valid TABAH! export found/)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { files: [exportFile()] } });
+    await waitFor(() => expect(screen.getByText(/Valid TABAH! export found/)).toBeInTheDocument());
+  });
+
+  it('a file that cannot be read says so instead of failing silently', async () => {
+    render(<SettingsTab />);
+    const unreadable = exportFile();
+    unreadable.text = () => Promise.reject(new Error('NotReadableError'));
+    fireEvent.change(fileInput(), { target: { files: [unreadable] } });
+    await waitFor(() => expect(screen.getByText(/could not be read/)).toBeInTheDocument());
   });
 });

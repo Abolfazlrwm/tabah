@@ -185,7 +185,7 @@ CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scop
 
 ## Testing map
 
-The suite is 427 tests across 24 files (`tests/`), plus three real-browser scripts:
+The suite is 461 tests across 26 files (`tests/`), plus three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |
@@ -206,7 +206,9 @@ The suite is 427 tests across 24 files (`tests/`), plus three real-browser scrip
 | `messages.test.ts` | Worker message validation |
 | `features-v19.test.ts` | Daily limits, toolbar badge format, media-aware presence |
 | `perf.test.ts` | Latency budgets on 400 days × 100 domains |
-| `ui.test.tsx` | Dashboard/popup rendering (jsdom + testing-library) |
+| `ui.test.tsx` | Mascot, favicon fallback and store rendering (jsdom + testing-library) |
+| `dashboard-tabs.test.tsx` | The real Websites and Settings tabs: daily-only roasts, period switcher state, re-picking and unreadable import files |
+| `live-refresh.test.ts` | Live pages: coalesced storage-change refreshes, the minute tick, last-request-wins refreshes |
 
 Real browser (`npm run build` first): `npm run smoke` (the artifact loads), `npm run a11y` (axe, WCAG 2.x A/AA), `npm run e2e` (browsing becomes stored stats; exclude & erase works). Set `PW_CHANNEL=msedge` to use an installed browser instead of Playwright's Chromium.
 

@@ -4,6 +4,29 @@ All notable changes to TABAH! are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+A careful review of the whole product: every fix below was reproduced first and is pinned by a test that fails without it.
+
+### Fixed
+- **"Why Are You Awake" (🌅 up before 6 AM) unlocked for night owls.** Any site first seen before 6 AM counted, so a session running past midnight earned the sunrise badge at 00:10. It now looks at the day's first activity, between 4 and 6 AM.
+- **Time crossing midnight was stamped with the wrong times.** Both days got the flush time as their visit time, so yesterday's "last visit" fell after midnight. Each day now keeps times inside itself.
+- **A muted tab kept the clock running.** Chrome reports a muted tab as audible, so a muted video left playing counted as you being there. Only sound you can hear counts now.
+- **Raising a daily limit you had already passed never alerted again that day.** Alerts now remember the budget too.
+- **Challenge progress showed the wrong number.** "Keep every site under 2h 45m" compared the cap with today's *total* and turned red while the top site was well under it; count challenges showed no progress at all. Each card now shows exactly what its challenge measures.
+- **"Today vs your usual day" included today in the average**, understating every difference (early in the day, badly). The baseline is now the seven days before today.
+- **Weekly and monthly rankings roasted sites from today's numbers**, telling a weekly favourite it "got no tracked time today". Roasts are offered in the daily ranking only.
+- **Re-picking an import file did nothing** after Cancel or a rejected file, and a file that could not be read failed silently.
+- **Pages fell behind.** The popup never refreshed while open and the dashboard polled once a minute; both now follow the stored data live. An older refresh can no longer publish over a newer one.
+- **Hand-edited or foreign imports could make a day total less than its own sites** (shares above 100%), and an unknown first-visit time could erase a known one.
+
+### Security
+- Extension pages run under a strict Content-Security-Policy (`object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'none'`), enforced by the build verifier and the browser smoke test.
+- The favicon fallback no longer injects HTML; ESLint now bans HTML sinks in product code.
+- CodeQL scans the code and the workflows on every pull request and weekly. Actions are pinned to commit SHAs with read-only tokens and no persisted credentials, and the landing deploy no longer runs an unpinned CLI with its production token. Dependabot alerts and security updates are on.
+- The service worker accepts exactly the two messages the pages send; two that nothing used were removed.
+
+### Accessibility
+- The sidebar marks the current section (`aria-current`), and segmented controls are labelled groups that say which option is selected.
+
 ## [1.10.0] — 2026-12-07
 
 TABAH! now speaks Persian, with a real right-to-left layout, and the work to get there fixed several places where the roasts and stats were not telling the whole truth. No schema change: existing data loads unchanged.

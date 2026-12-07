@@ -1,0 +1,10 @@
+{
+  "extDescription": {
+    "message": "Your browser knows what you did today. A funny, privacy-first internet usage tracker with roasts, XP and a tiny mascot.",
+    "description": "Extension description shown by Chrome and the Web Store (132 characters at most)."
+  },
+  "actionTitle": {
+    "message": "TABAH! — open your report card",
+    "description": "Toolbar button tooltip until the first heartbeat replaces it with today's time."
+  }
+}

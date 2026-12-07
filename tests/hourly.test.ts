@@ -134,6 +134,33 @@ describe('the tracker books time per local hour', () => {
   });
 });
 
+describe('retraction over time recorded before hourly accounting', () => {
+  // An update can land mid-session: the minute being taken back was booked
+  // by the previous version, which kept no hour buckets for it.
+  async function bookThenForget(forget: (site: DomainStats) => void) {
+    const { clock, store, tracker } = rig(localTime(2026, 6, 15, 10, 59));
+    await tracker.setActive('docs.example.com');
+    await heartbeats(tracker, clock, 6); // 10:59 → 11:02
+    await store.mutate((data) => {
+      forget(data.days['2026-06-15']!.byDomain['docs.example.com']!);
+    });
+    await tracker.handleIdleChanged('idle', null); // takes back 11:01 → 11:02
+    return (await store.load()).days['2026-06-15']?.byDomain['docs.example.com'];
+  }
+
+  it('leaves a site without buckets without buckets', async () => {
+    const docs = await bookThenForget((site) => delete site.hours);
+    expect(docs?.ms).toBe(2 * MS.minute);
+    expect(docs?.hours).toBeUndefined();
+  });
+
+  it('never drives a missing bucket below zero', async () => {
+    const docs = await bookThenForget((site) => delete site.hours!['11']);
+    expect(docs?.ms).toBe(2 * MS.minute);
+    expect(docs?.hours).toEqual({ '10': MS.minute });
+  });
+});
+
 describe('sanitizing hour buckets', () => {
   it('keeps valid buckets', () => {
     const day = sanitizeDay(

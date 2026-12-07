@@ -104,6 +104,8 @@ try {
   );
   check(dashTitle.includes('TABAH!'), 'dashboard opens', `title "${dashTitle}"`);
   check(navCount === 1, 'dashboard navigation renders', 'Achievements button found');
+  const current = await dash.locator('nav [aria-current="page"]').allInnerTexts();
+  check(current.length === 1 && current[0].includes('Overview'), 'navigation marks the current section', current.join(' | ') || 'none');
   check(storageReachable, 'chrome.storage.local reachable', 'get(null) callback fired');
   check(dashLoadMs < 12000, 'dashboard loads within budget', `${dashLoadMs}ms (budget 12s)`);
   check(dashErrors.length === 0, 'dashboard throws nothing', dashErrors.join(' | ') || 'clean');

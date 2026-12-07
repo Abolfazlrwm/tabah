@@ -64,6 +64,7 @@ export function WebsitesTab() {
             { id: 'monthly', label: t('period.monthly'), icon: <CalendarDays size={13} /> },
           ]}
           active={period}
+          label={t('websites.periodLabel')}
           onChange={(p) => {
             setPeriod(p);
             setRoastedDomain(null);

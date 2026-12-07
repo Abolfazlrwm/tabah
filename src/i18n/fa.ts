@@ -12,6 +12,7 @@ export const fa: Record<MessageKey, string> = {
   'common.confirm': 'تأیید',
   'common.remove': 'حذف',
   'common.loading': 'در حال بارگذاری',
+  'nav.label': 'بخش‌ها',
   'nav.overview': 'نمای کلی',
   'nav.websites': 'سایت‌ها',
   'nav.insights': 'تحلیل‌ها',
@@ -99,6 +100,7 @@ export const fa: Record<MessageKey, string> = {
   'hero.normal': 'امروزت این شکلی بود.',
   'hero.fresh': 'یک روز تازه. بدون قضاوت. فعلاً.',
   'websites.title': 'رتبه‌بندی سایت‌ها',
+  'websites.periodLabel': 'بازه‌ی زمانی',
   'websites.subtitle': 'به ترتیب زمان واقعیِ ثبت‌شده. روی هر سایت بزن تا یک تیکه‌ی اختصاصی بشنوی.',
   'websites.subtitlePeriod':
     'به ترتیب زمان واقعیِ ثبت‌شده. تیکه‌ها درباره‌ی امروزند؛ برای شنیدنشان «روزانه» را انتخاب کن.',

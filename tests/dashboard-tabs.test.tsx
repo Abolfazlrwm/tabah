@@ -30,6 +30,15 @@ describe('WebsitesTab', () => {
     expect(top.ms).toBeGreaterThan(0);
   });
 
+  it('the period switcher says which period is selected', () => {
+    render(<WebsitesTab />);
+    const group = screen.getByRole('group', { name: 'Period' });
+    expect(within(group).getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(group).getByRole('button', { name: 'Weekly' }));
+    expect(within(group).getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('weekly and monthly rankings are not roastable — roasts speak about today', () => {
     render(<WebsitesTab />);
     fireEvent.click(within(screen.getByRole('list')).getAllByRole('button')[0]!);

@@ -11,6 +11,7 @@ export const en = {
   'common.confirm': 'Confirm',
   'common.remove': 'Remove',
   'common.loading': 'Loading',
+  'nav.label': 'Sections',
   'nav.overview': 'Overview',
   'nav.websites': 'Websites',
   'nav.insights': 'Insights',
@@ -98,6 +99,7 @@ export const en = {
   'hero.normal': 'Here is what today looked like.',
   'hero.fresh': 'A fresh day. Zero judgment. For now.',
   'websites.title': 'Website rankings',
+  'websites.periodLabel': 'Period',
   'websites.subtitle': 'Sorted by real tracked time. Click a site for a personal roast.',
   'websites.subtitlePeriod':
     'Sorted by real tracked time. Roasts are about today: switch to Daily for one.',

@@ -99,6 +99,8 @@ export const en = {
   'hero.fresh': 'A fresh day. Zero judgment. For now.',
   'websites.title': 'Website rankings',
   'websites.subtitle': 'Sorted by real tracked time. Click a site for a personal roast.',
+  'websites.subtitlePeriod':
+    'Sorted by real tracked time. Roasts are about today: switch to Daily for one.',
   'period.daily': 'Daily',
   'period.weekly': 'Weekly',
   'period.monthly': 'Monthly',

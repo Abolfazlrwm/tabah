@@ -100,6 +100,8 @@ export const fa: Record<MessageKey, string> = {
   'hero.fresh': 'یک روز تازه. بدون قضاوت. فعلاً.',
   'websites.title': 'رتبه‌بندی سایت‌ها',
   'websites.subtitle': 'به ترتیب زمان واقعیِ ثبت‌شده. روی هر سایت بزن تا یک تیکه‌ی اختصاصی بشنوی.',
+  'websites.subtitlePeriod':
+    'به ترتیب زمان واقعیِ ثبت‌شده. تیکه‌ها درباره‌ی امروزند؛ برای شنیدنشان «روزانه» را انتخاب کن.',
   'period.daily': 'روزانه',
   'period.weekly': 'هفتگی',
   'period.monthly': 'ماهانه',

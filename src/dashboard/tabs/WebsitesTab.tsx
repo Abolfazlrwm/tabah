@@ -31,6 +31,9 @@ export function WebsitesTab() {
   const [roastedDomain, setRoastedDomain] = useState<string | null>(null);
 
   const ctx = useMemo(() => roastContext(snap), [snap]);
+  // Roasts are written from today's numbers, so only the daily ranking offers
+  // them — a weekly favourite with no time today would be told it got none.
+  const roastable = period === 'daily';
 
   const ranking = useMemo(() => {
     if (period === 'daily') return snap.today?.domains ?? [];
@@ -50,7 +53,9 @@ export function WebsitesTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-head font-semibold tracking-tight">{t('websites.title')}</h1>
-          <p className="text-2xs text-muted mt-0.5">{t('websites.subtitle')}</p>
+          <p className="text-2xs text-muted mt-0.5">
+            {t(roastable ? 'websites.subtitle' : 'websites.subtitlePeriod')}
+          </p>
         </div>
         <Tabs
           tabs={[
@@ -85,13 +90,9 @@ export function WebsitesTab() {
       ) : (
         <Card padding="p-2">
           <ol className="divide-y divide-line/10">
-            {ranking.map((d, i) => (
-              <li key={d.domain}>
-                <button
-                  type="button"
-                  onClick={() => setRoastedDomain(d.domain)}
-                  className="flex w-full items-center gap-3 rounded-tile px-3 py-3 text-start transition-colors hover:bg-surface-2/60"
-                >
+            {ranking.map((d, i) => {
+              const row = (
+                <>
                   <span className="w-6 shrink-0 text-center text-2xs font-bold text-muted tabular-nums">
                     {formatNumber(i + 1)}
                   </span>
@@ -121,9 +122,24 @@ export function WebsitesTab() {
                       <span>{tp('websites.visits', d.visits)}</span>
                     </div>
                   </div>
-                </button>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={d.domain}>
+                  {roastable ? (
+                    <button
+                      type="button"
+                      onClick={() => setRoastedDomain(d.domain)}
+                      className="flex w-full items-center gap-3 rounded-tile px-3 py-3 text-start transition-colors hover:bg-surface-2/60"
+                    >
+                      {row}
+                    </button>
+                  ) : (
+                    <div className="flex w-full items-center gap-3 px-3 py-3">{row}</div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
           <div className="flex items-center justify-between border-t border-line/10 px-3 py-2.5 text-2xs text-muted">
             <span className="inline-flex items-center gap-1.5">

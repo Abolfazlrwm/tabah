@@ -6,6 +6,7 @@ import {
   domainUsageForDays,
   mergeDomains,
   topDomain,
+  trailingDayKeys,
 } from '../src/core/aggregations';
 import type { DayStats } from '../src/core/types';
 import { MS, dayKey } from '../src/core/time';
@@ -82,6 +83,30 @@ describe('aggregateRange (weekly aggregation)', () => {
 });
 
 describe('aggregateLastDays (trailing window)', () => {
+  it.each([0, -2, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'keeps a nonpositive or invalid window empty (%s)',
+    (n) => {
+      const today = dayKey(NOW);
+      const days = { [today]: day(today, { 'example.org': [MS.hour, 2] }) };
+
+      expect(trailingDayKeys(today, n)).toEqual([]);
+      expect(aggregateLastDays(days, today, n)).toEqual({
+        totalMs: 0,
+        visits: 0,
+        dayCount: 0,
+        activeDays: [],
+        domains: [],
+        dailyAvgMs: 0,
+      });
+    },
+  );
+
+  it('keeps today in a one-day window', () => {
+    const today = dayKey(NOW);
+    const days = { [today]: day(today, { 'example.org': [MS.hour, 2] }) };
+    expect(aggregateLastDays(days, today, 1).totalMs).toBe(MS.hour);
+  });
+
   it('covers exactly the trailing n days ending today', () => {
     const todayKey = dayKey(NOW);
     const days: Record<string, DayStats> = {

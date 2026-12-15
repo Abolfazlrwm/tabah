@@ -63,6 +63,10 @@ export function aggregateRange(
     if (day && (day.totalMs > 0 || day.visitCount > 0)) selected.push(day);
     cursor = nextDayStart(cursor); // calendar step — epoch +24h repeats keys on 25h DST days
   }
+  return summarizeDays(selected);
+}
+
+function summarizeDays(selected: DayStats[]): PeriodAggregate {
   const activeDays = selected.map(aggregateDay);
   const totalMs = activeDays.reduce((s, d) => s + d.totalMs, 0);
   return {
@@ -78,6 +82,7 @@ export function aggregateRange(
 /** The trailing `n` day keys ending at `todayKey` (inclusive). Calendar-stepped
  *  via prevDayKey, so DST fall-back days (25h) can't repeat a key. */
 export function trailingDayKeys(todayKey: string, n: number): string[] {
+  if (!Number.isInteger(n) || n <= 0) return [];
   const keys: string[] = [];
   let key = todayKey;
   for (let i = 0; i < n; i++) {
@@ -93,7 +98,8 @@ export function aggregateLastDays(
   todayKey: string,
   n: number,
 ): PeriodAggregate {
-  return aggregateRange(days, trailingDayKeys(todayKey, n)[0] ?? todayKey, todayKey);
+  const start = trailingDayKeys(todayKey, n)[0];
+  return start === undefined ? summarizeDays([]) : aggregateRange(days, start, todayKey);
 }
 
 /** Convenience: domain usage across a specific list of day keys. */

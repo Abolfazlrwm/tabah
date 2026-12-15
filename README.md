@@ -40,6 +40,10 @@ Screenshots use the demo's sample data. The installed extension only ever shows 
 
 ## What it does
 
+**A day boundary in practice:** 30 minutes of focused activity from 23:45 to
+00:15 counts as 15 minutes on each local day. An open but inactive tab does
+not get the whole interval. [Midnight tests](tests/time.test.ts) · [Clock stress tests](tests/clock-stress.test.ts)
+
 **Honest numbers.** Only the active tab in the focused window counts. Tracking pauses when you switch apps, lock the screen or walk away — but a video or a call you're actually watching keeps counting. Sleep, crashes and restarts never leak phantom hours into your stats.
 
 **Daily limits.** Give a site a budget ("YouTube: 1 hour a day"). You get one heads-up when you cross it, and the popup shows how close you are. Nothing gets blocked; you're an adult.

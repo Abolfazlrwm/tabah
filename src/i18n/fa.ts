@@ -320,6 +320,8 @@ export const fa: Record<MessageKey, string> = {
   'importError.badDay': 'داده‌ی مصرف {detail} نامعتبر یا خالی است.',
   'transfer.exported_one': 'از آمار {count} روز خروجی گرفته شد.',
   'transfer.exported_other': 'از آمار {count} روز خروجی گرفته شد.',
+  'transfer.unavailable':
+    'ابزار ورود داده بارگذاری نشد. داشبورد را ببند، دوباره باز کن و امتحان کن.',
   'transfer.exportFailed': 'خروجی گرفتن ناموفق بود؛ داده‌هایت دست‌نخورده‌اند. دوباره امتحان کن.',
   'transfer.invalid': 'فایل از بررسی اعتبار رد شد.',
   'transfer.saveFailed':

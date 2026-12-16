@@ -321,6 +321,7 @@ export const en = {
   'importError.badDay': 'Invalid or empty usage data for {detail}.',
   'transfer.exported_one': 'Exported {count} day of stats.',
   'transfer.exported_other': 'Exported {count} days of stats.',
+  'transfer.unavailable': 'Could not load import tools. Reopen the dashboard and try again.',
   'transfer.exportFailed': 'Export failed — your data is untouched. Please try again.',
   'transfer.invalid': 'Import failed validation.',
   'transfer.saveFailed': 'Import failed while saving — your existing data is unchanged.',

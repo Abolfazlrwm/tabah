@@ -43,13 +43,6 @@ import type { RoastContext } from '../core/roast/engine';
 import { isRtl, resolveLocale, setLocale, t, tp, type Locale, type MessageKey } from '../i18n';
 import { loadLocale } from '../i18n/load';
 import {
-  buildExportBundle,
-  applyImport,
-  buildImportPreview,
-  exportFilename,
-  sanitizeExportBundle,
-} from '../core/transfer';
-import {
   downloadBlob,
   isExtensionContext,
   onStoredDataChanged,
@@ -489,6 +482,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   async exportStats() {
     try {
       const data = await activeStore().load();
+      const { buildExportBundle, exportFilename } = await import('../core/transfer');
       const bundle = buildExportBundle(data);
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
       downloadBlob(exportFilename(), blob);
@@ -500,6 +494,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   async importStats(raw, mode) {
+    const tools = await import('../core/transfer').catch(() => null);
+    if (!tools) return { ok: false, message: t('transfer.unavailable') };
+    const { buildImportPreview, sanitizeExportBundle, applyImport } = tools;
     const preview = buildImportPreview(raw);
     if (!preview.valid) {
       return { ok: false, message: importErrorMessage(preview) };

@@ -5,11 +5,26 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # The renderer and type packages must follow the same React major.
+      react-stack:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+        update-types: [minor, patch]
       minor-and-patch:
         update-types:
           - minor
           - patch
     ignore:
+      # Upgrade the whole renderer in a measured migration. The separate
+      # v19 bumps mismatch peers, and the paired upgrade exceeds the shared
+      # bundle ceiling. Review at the next release (docs/DEVELOPMENT.md).
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react-dom'
+        update-types: ['version-update:semver-major']
       # Recharts 3 adds ~17 KB gzipped (+15%) to the dashboard chunk with no
       # feature this product uses; 2.x has no known vulnerabilities. Revisit
       # when 3.x slims down or 2.x stops receiving fixes. Patch and minor

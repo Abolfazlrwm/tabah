@@ -36,12 +36,13 @@ Then load it:
 | `npm run lint` | ESLint (flat config) |
 | `npm run format` | Prettier over `src/**` and top-level JSON/MD |
 | `npm run format:check` | Prettier check only |
-| `npm test` | Full vitest suite once (461 tests) |
+| `npm test` | Run the complete Vitest suite once |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run test:coverage` | Coverage run (v8 provider, scoped to `src/`) |
 | `npm run smoke` / `a11y` / `e2e` | Real-browser checks on the built `dist/` (run `npm run build` first). `PW_CHANNEL=msedge` uses an installed Chromium-based browser where Playwright's download is unavailable |
 | `npm run screenshots` | Regenerate every product image from the built `dist/` in English and Persian: README screenshots, landing assets, Web Store frames and the social preview |
 | `npm run verify` | Validate `dist/`: manifest ↔ assets ↔ self-contained service worker, localized manifest messages |
+| `npm run budget` | Test the budget checker and measure every production JS file, including on-demand chunks |
 | `npm run zip` | Package `dist/` into `release/tabah-v<version>.zip` |
 
 ## Text and translations
@@ -69,7 +70,7 @@ This is how the live demo (GitHub Pages) works, and what `npm run screenshots` c
 
 ## Testing
 
-- Suite: vitest + jsdom + Testing Library; 461 tests in 26 files (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
+- Suite: vitest + jsdom + Testing Library; run `npm test` for current counts (see the testing map in [ARCHITECTURE.md](ARCHITECTURE.md#testing-map)).
 - The tracking engine and all of `src/core` are deliberately free of `chrome.*` calls — test them as pure modules (see `tests/tracker.test.ts` for the pattern: inject `now`, drive transitions, assert on the store).
 - UI tests render real components against the demo fixture.
 - Coverage report is scoped to `src/` (the vendored/public asset globs are excluded in `vitest` config).
@@ -104,6 +105,15 @@ The release pipeline is automated; you only touch the repo:
 ## CI
 
 On every PR and push to `main`, `ci.yml` runs: typecheck (strict) → lint → format check → `test:coverage` (per-file floors) → build → verify → dependency audit → bundle budget, then smoke → a11y → e2e in real Chromium. A red main is a bug; keep it green. Dependabot updates npm dependencies weekly (grouped minor/patch) and GitHub Actions monthly.
+
+### React upgrade checklist
+
+Keep `react`, `react-dom` and both corresponding `@types` packages on the same major. Dependabot groups their minor and patch updates. Review major changes as a single migration before each release rather than merging separate runtime and renderer bumps.
+
+1. Change all four versions together. Recreate the lockfile, then run `npm ci --strict-peer-deps`. Do not override peer conflicts.
+2. Run `npm run typecheck`, `npm run lint`, `npm run test:coverage`, `npm run build`, `npm run verify` and `npm run budget`. Compare against the same checkout on the supported major. Count lazy chunks in total JS.
+3. Run `npm run smoke`, `npm run a11y` and `npm run e2e` with full Chromium. Check the popup and dashboard in both languages.
+4. Revisit the version-update rules in the same PR once the new major passes those gates. The paired React 19.3.1 trial produced a 97.0 KiB gzip shared chunk against a 76 KiB limit. The limit is not a migration target to raise.
 
 ## Where to look first
 

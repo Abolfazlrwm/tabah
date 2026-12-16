@@ -186,7 +186,7 @@ CI (`ci.yml`) runs typecheck → lint → format check → `test:coverage` (scop
 
 ## Testing map
 
-The suite is 492 tests across 27 files (`tests/`), plus three real-browser scripts:
+Run `npm test` for the current Vitest totals. The unit and component suites in `tests/` are complemented by three real-browser scripts:
 
 | Test file | Covers |
 | --- | --- |

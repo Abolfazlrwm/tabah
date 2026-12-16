@@ -42,6 +42,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Test related action patches as one compatible set. Keep larger updates separate.
+    groups:
+      action-patches:
+        patterns: ['*']
+        update-types: [patch]
     labels:
       - dependencies
     commit-message:

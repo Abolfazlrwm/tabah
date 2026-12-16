@@ -116,6 +116,62 @@ describe('SettingsTab import', () => {
     await waitFor(() => expect(screen.getByText(/Valid TABAH! export found/)).toBeInTheDocument());
   });
 
+  it.each(['success', 'error'])(
+    'ignores a slow first read after a new file wins (%s)',
+    async (outcome) => {
+      render(<SettingsTab />);
+      let finish!: (data: string) => void;
+      let fail!: (error: Error) => void;
+      let started!: () => void;
+      const reading = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const slow = exportFile();
+      slow.text = () =>
+        new Promise((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+          started();
+        });
+      fireEvent.change(fileInput(), { target: { files: [slow] } });
+      await reading;
+      fireEvent.change(fileInput(), { target: { files: [exportFile()] } });
+      await screen.findByText(/Valid TABAH! export found/);
+      await act(async () => {
+        if (outcome === 'success') finish('not JSON');
+        else fail(new Error('Read interrupted'));
+      });
+      expect(screen.getByText(/Valid TABAH! export found/)).toBeInTheDocument();
+      expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('rejects oversized imports before reading the file', async () => {
+    render(<SettingsTab />);
+    const large = exportFile();
+    Object.defineProperty(large, 'size', { value: 6 * 1024 * 1024 });
+    let reads = 0;
+    large.text = async () => {
+      reads++;
+      return '{}';
+    };
+    fireEvent.change(fileInput(), { target: { files: [large] } });
+    expect(await screen.findByText(/File is too large/)).toBeInTheDocument();
+    expect(reads).toBe(0);
+  });
+
+  it('returns to merge mode when the user previews a different file', async () => {
+    render(<SettingsTab />);
+    fireEvent.change(fileInput(), { target: { files: [exportFile()] } });
+    await screen.findByText(/Valid TABAH! export found/);
+    const mode = screen.getByRole('combobox', { name: /import mode/i });
+    fireEvent.change(mode, { target: { value: 'replace' } });
+    expect(mode).toHaveValue('replace');
+    fireEvent.change(fileInput(), { target: { files: [exportFile()] } });
+    await screen.findByText(/Valid TABAH! export found/);
+    expect(screen.getByRole('combobox', { name: /import mode/i })).toHaveValue('merge');
+  });
+
   it('a file that cannot be read says so instead of failing silently', async () => {
     render(<SettingsTab />);
     const unreadable = exportFile();

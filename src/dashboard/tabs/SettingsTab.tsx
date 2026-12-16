@@ -17,7 +17,6 @@ import {
 import { importErrorMessage, useAppStore } from '../../store/useAppStore';
 import { Button, Card, Chip, ConfirmDialog, SectionTitle, Toggle } from '../../components/ui';
 import type { ImportPreview, RoastIntensity } from '../../core/types';
-import { buildImportPreview, MAX_IMPORT_BYTES } from '../../core/transfer';
 import { formatNumber, t, tp, type LanguageSetting } from '../../i18n';
 import { tx } from '../../i18n/react';
 import { formatDate, formatDateTime, formatDuration } from '../../i18n/format';
@@ -59,6 +58,8 @@ export function SettingsTab() {
   const [confirmErase, setConfirmErase] = useState<string | null>(null);
   const [siteMessage, setSiteMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Reading a file can finish after the user has already picked another one.
+  const latestPick = useRef(0);
   const [limitSite, setLimitSite] = useState('');
   const [limitMinutes, setLimitMinutes] = useState(60);
   const [limitError, setLimitError] = useState<string | null>(null);
@@ -82,10 +83,19 @@ export function SettingsTab() {
     // change event for the same file twice, so re-picking it after Cancel or
     // after fixing it would otherwise do nothing.
     if (fileRef.current) fileRef.current.value = '';
-    if (!file) return;
+    if (!file || busy) return;
+    const pick = ++latestPick.current;
+    setImportMode('merge');
     setImportMessage(null);
     setImportRaw(null);
     setImportPreview(null);
+    const tools = await import('../../core/transfer').catch(() => null);
+    if (pick !== latestPick.current) return;
+    if (!tools) {
+      setImportMessage({ ok: false, text: t('transfer.unavailable') });
+      return;
+    }
+    const { buildImportPreview, MAX_IMPORT_BYTES } = tools;
     // Reject before reading: never pull a huge file into memory.
     if (file.size > MAX_IMPORT_BYTES) {
       setImportMessage({ ok: false, text: t('settings.fileTooLarge') });
@@ -95,12 +105,15 @@ export function SettingsTab() {
     try {
       raw = await file.text();
     } catch {
+      if (pick !== latestPick.current) return;
       // Moved, deleted or permission revoked between picking and reading.
       setImportMessage({ ok: false, text: t('settings.fileUnreadable') });
       return;
     }
-    setImportRaw(raw);
-    setImportPreview(buildImportPreview(raw));
+    if (pick !== latestPick.current) return;
+    const preview = buildImportPreview(raw);
+    if (preview.valid) setImportRaw(raw);
+    setImportPreview(preview);
   };
 
   const confirmImport = async () => {
@@ -432,7 +445,7 @@ export function SettingsTab() {
             <Download size={14} />{' '}
             {busy === 'export' ? t('settings.exporting') : t('settings.export')}
           </Button>
-          <Button variant="soft" onClick={() => fileRef.current?.click()}>
+          <Button variant="soft" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
             <Upload size={14} /> {t('settings.import')}
           </Button>
           <Button variant="danger" onClick={() => setConfirmReset(true)}>
@@ -501,6 +514,7 @@ export function SettingsTab() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    disabled={busy !== null}
                     onClick={() => {
                       setImportPreview(null);
                       setImportRaw(null);

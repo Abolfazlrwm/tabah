@@ -127,6 +127,28 @@ try {
   await dash.waitForTimeout(300);
   const faLeaks = await textLeaks(dash);
   check(faLeaks.length === 0, 'Persian dashboard shows no raw keys or broken values', faLeaks.join(' | ') || 'clean');
+  // These must be checked on the compiled stylesheet: the v4 cascade can
+  // override the RTL reset, and a missing config leaves token utilities inert.
+  const style = await dash.evaluate(() => {
+    const sample = document.createElement('button');
+    sample.className = 'text-2xs italic border border-line/20';
+    document.body.append(sample);
+    const css = getComputedStyle(sample);
+    const values = {
+      spacing: css.letterSpacing,
+      italic: css.fontStyle,
+      size: css.fontSize,
+      pointer: css.cursor,
+      border: css.borderTopColor,
+    };
+    sample.style.borderTopColor = 'rgb(var(--c-line) / 20%)';
+    values.expectedBorder = getComputedStyle(sample).borderTopColor;
+    sample.remove();
+    return values;
+  });
+  check(style.spacing === 'normal' && style.italic === 'normal', 'Persian text stays joined and upright');
+  check(style.size === '11px' && style.pointer === 'pointer', 'theme type scale and button affordance survive the build');
+  check(style.border === style.expectedBorder, 'theme border preserves 20% opacity', style.border);
   // fonts.check() is also true for a face that FAILED to load, so ask the
   // face itself: it must have actually loaded.
   const fontStatus = await dash.evaluate(async () => {

@@ -13,9 +13,9 @@
  *   - global 75 → 76 KB: the rhythm aggregation and its English strings
  *     ship in the shared chunk (74.3 → 74.9 KB gz), leaving no headroom.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { join } from 'node:path';
+import { dirname, basename } from 'node:path/posix';
 
 const ASSETS = 'dist/assets';
 const BUDGETS = [
@@ -23,41 +23,52 @@ const BUDGETS = [
   { pattern: /^global-.*\.js$/, maxKB: 76, note: 'shared react/zustand/lucide chunk' },
   { pattern: /^dashboard-.*\.js$/, maxKB: 140, note: 'dashboard app + recharts' },
   { pattern: /^pack-fa-.*\.js$/, maxKB: 12, note: 'Persian text pack — loaded only in Persian sessions' },
-  { pattern: /^background\.js$/, path: 'dist/background.js', maxKB: 13, note: 'self-contained MV3 service worker' },
+  { path: 'dist/background.js', maxKB: 13, note: 'self-contained MV3 service worker' },
 ];
 const TOTAL_BUDGET_KB = 250;
 
+// Measure the shipped tree once, including lazy chunks outside the expected groups.
+// Use forward slashes for comparisons and diagnostics on every platform.
+function measure(dir) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  return entries.flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return measure(path);
+    if (!entry.isFile() || !entry.name.endsWith('.js')) return [];
+    return [{ path, bytes: gzipSync(readFileSync(path)).length }];
+  });
+}
+
+const files = existsSync('dist') ? measure('dist') : [];
 const failures = [];
 const rows = [];
-let totalKB = 0;
+
+function check(label, matches, limit, note) {
+  const bytes = matches.reduce((sum, file) => sum + file.bytes, 0);
+  const kb = bytes / 1024;
+  const ok = kb <= limit;
+  rows.push(
+    `${ok ? 'PASS' : 'FAIL'}  ${label.padEnd(38)} ${kb.toFixed(1).padStart(7)} KB gz / ${limit} KB` +
+      (note ? ` — ${note}` : ''),
+  );
+  if (!ok) failures.push(`${label}: ${kb.toFixed(1)} KB gz exceeds budget ${limit} KB`);
+}
 
 for (const budget of BUDGETS) {
-  const file = budget.path
-    ? budget.path
-    : join(ASSETS, readdirSync(ASSETS).find((f) => budget.pattern.test(f)) ?? `MISSING-${budget.pattern.source}`);
-  let gzKB;
-  try {
-    gzKB = gzipSync(readFileSync(file)).length / 1024;
-  } catch {
-    failures.push(`required bundle file missing: ${file}`);
+  const matches = files.filter(({ path }) =>
+    budget.path
+      ? path === budget.path
+      : dirname(path) === ASSETS && budget.pattern.test(basename(path)),
+  );
+  if (matches.length === 0) {
+    failures.push(`required bundle file missing: ${budget.path ?? budget.pattern.source}`);
     continue;
   }
-  totalKB += gzKB;
-  const ok = gzKB <= budget.maxKB;
-  rows.push(`${ok ? 'PASS' : 'FAIL'}  ${file.padEnd(38)} ${gzKB.toFixed(1).padStart(7)} KB gz / ${budget.maxKB} KB — ${budget.note}`);
-  if (!ok) failures.push(`${file}: ${gzKB.toFixed(1)} KB gz exceeds budget ${budget.maxKB} KB`);
+  // Keep one ceiling per logical entry, even if a build emits multiple matching files.
+  const label = matches.map((file) => file.path).join(' + ');
+  check(label, matches, budget.maxKB, budget.note);
 }
-
-// everything else that ships (e.g. future lazy chunks) still counts against the total
-for (const f of readdirSync(ASSETS)) {
-  if (!f.endsWith('.js')) continue;
-  if (BUDGETS.some((b) => !b.path && b.pattern.test(f))) continue;
-  totalKB += gzipSync(readFileSync(join(ASSETS, f))).length / 1024;
-}
-totalKB += gzipSync(readFileSync('dist/background.js')).length / 1024;
-
-rows.push(`${totalKB <= TOTAL_BUDGET_KB ? 'PASS' : 'FAIL'}  ${'(total JS shipped)'.padEnd(38)} ${totalKB.toFixed(1).padStart(7)} KB gz / ${TOTAL_BUDGET_KB} KB`);
-if (totalKB > TOTAL_BUDGET_KB) failures.push(`total JS ${totalKB.toFixed(1)} KB gz exceeds budget ${TOTAL_BUDGET_KB} KB`);
+check('(total JS shipped)', files, TOTAL_BUDGET_KB);
 
 console.log('=== bundle budget (gzip) ===');
 for (const r of rows) console.log(r);
@@ -67,4 +78,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error('  -', f);
   process.exit(1);
 }
-console.log('\nbudget PASSED — every shipped chunk is within its ceiling');
+console.log('\nbudget PASSED — all entry and total ceilings respected');

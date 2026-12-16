@@ -20,7 +20,7 @@
     "test:watch": "vitest",
     "zip": "node scripts/pack-zip.mjs",
     "verify": "node scripts/verify-build.mjs",
-    "budget": "node scripts/budget.mjs",
+    "budget": "node --test scripts/budget.test.mjs && node scripts/budget.mjs",
     "smoke": "node scripts/smoke.mjs",
     "a11y": "node scripts/a11y.mjs",
     "e2e": "node scripts/e2e.mjs",

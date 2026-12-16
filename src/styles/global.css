@@ -1,8 +1,8 @@
+@import 'tailwindcss' source(none);
 @import './tokens.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Keep the extension-only source globs and semantic color tokens in one place. */
+@config '../../tailwind.config.ts';
 
 /* Persian script: Vazirmatn (SIL Open Font License 1.1), Arabic-script subset
    only, bundled with the extension — no network. The unicode-range keeps
@@ -45,16 +45,11 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   ::selection {
-    @apply bg-vibe-600/40;
+    background-color: rgb(196 109 34 / 40%);
   }
-  /* Persian typography: letter-spacing pulls joined letters apart, and the
-     script has no italic — browsers would only slant it synthetically. The
-     tracking and italic utilities are tuned for Latin, so Persian drops them. */
-  :root[lang='fa'] * {
-    letter-spacing: normal;
-  }
-  :root[lang='fa'] .italic {
-    font-style: normal;
+  button:enabled,
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
   }
   /* Keyboard focus: one on-brand indicator for every interactive element */
   :focus-visible {
@@ -157,4 +152,15 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Outside the base layer so v4 utilities cannot override Persian typography. */
+/* Persian typography: letter-spacing pulls joined letters apart, and the
+   script has no italic — browsers would only slant it synthetically. The
+   tracking and italic utilities are tuned for Latin, so Persian drops them. */
+:root[lang='fa'] * {
+  letter-spacing: normal;
+}
+:root[lang='fa'] .italic {
+  font-style: normal;
 }

@@ -13,7 +13,7 @@
  * actually persists — so failures mean broken logic, not broken inputs.
  */
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   MS,
   dayDiff,
@@ -135,8 +135,8 @@ const ARB_ROAST_CTX = fc
 // ---------------------------------------------------------------------------
 
 describe('time properties', () => {
-  it('splitAcrossDays conserves every millisecond it is given', () => {
-    fc.assert(
+  it('splitAcrossDays conserves every millisecond it is given', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 41 }),
         fc.integer({ min: 1, max: 10 * MS.day }),
@@ -157,8 +157,8 @@ describe('time properties', () => {
     );
   });
 
-  it('splitAcrossDays books consecutive days starting at the start day', () => {
-    fc.assert(
+  it('splitAcrossDays books consecutive days starting at the start day', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 41 }),
         fc.integer({ min: 1, max: 10 * MS.day }),
@@ -173,8 +173,8 @@ describe('time properties', () => {
     );
   });
 
-  it('splitAcrossHours conserves every millisecond, in contiguous local hours', () => {
-    fc.assert(
+  it('splitAcrossHours conserves every millisecond, in contiguous local hours', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 41 }),
         fc.integer({ min: 1, max: 3 * MS.day }),
@@ -194,8 +194,8 @@ describe('time properties', () => {
     );
   });
 
-  it('dayStart(dayKey(ms)) is a floor of ms and round-trips', () => {
-    fc.assert(
+  it('dayStart(dayKey(ms)) is a floor of ms and round-trips', async () => {
+    await fc.assert(
       fc.property(ARB_MS, (ms) => {
         const key = dayKey(ms);
         const floor = dayStart(key);
@@ -205,8 +205,8 @@ describe('time properties', () => {
     );
   });
 
-  it('calendar neighbors differ by exactly one day (DST-proof stepping)', () => {
-    fc.assert(
+  it('calendar neighbors differ by exactly one day (DST-proof stepping)', async () => {
+    await fc.assert(
       fc.property(ARB_DAYKEY, (key) => {
         expect(dayDiff(key, nextDayKey(key))).toBe(1);
         expect(dayDiff(prevDayKey(key), key)).toBe(1);
@@ -214,16 +214,16 @@ describe('time properties', () => {
     );
   });
 
-  it('nextDayStart agrees with nextDayKey', () => {
-    fc.assert(
+  it('nextDayStart agrees with nextDayKey', async () => {
+    await fc.assert(
       fc.property(ARB_MS, (ms) => {
         expect(dayKey(nextDayStart(ms))).toBe(nextDayKey(dayKey(ms)));
       })
     );
   });
 
-  it('formatDuration round-trips through floor(minutes)', () => {
-    fc.assert(
+  it('formatDuration round-trips through floor(minutes)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 60 * 24 * 4 * MS.minute }), (ms) => {
         const text = formatDuration(ms);
         const minutes =
@@ -239,8 +239,8 @@ describe('time properties', () => {
     );
   });
 
-  it('formatDuration edge buckets are exact', () => {
-    fc.assert(
+  it('formatDuration edge buckets are exact', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.constant(0), fc.constant(-4000), fc.integer({ min: 1, max: MS.minute - 1 })),
         (ms) => {
@@ -251,8 +251,8 @@ describe('time properties', () => {
     );
   });
 
-  it('formatClock parses back to floor(minutes)', () => {
-    fc.assert(
+  it('formatClock parses back to floor(minutes)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 30 * MS.hour }), (ms) => {
         const [h, m] = formatClock(ms).split(':').map(Number) as [number, number];
         expect(h! * 60 + m!).toBe(Math.floor(ms / MS.minute));
@@ -260,8 +260,8 @@ describe('time properties', () => {
     );
   });
 
-  it('pct stays in [0,100], is 100 on the whole, 0 on no-whole, monotone in part', () => {
-    fc.assert(
+  it('pct stays in [0,100], is 100 on the whole, 0 on no-whole, monotone in part', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10 ** 9 }),
         fc.integer({ min: 0, max: 10 ** 9 }),
@@ -276,8 +276,8 @@ describe('time properties', () => {
     );
   });
 
-  it('seededRandom is deterministic and bounded in [0,1)', () => {
-    fc.assert(
+  it('seededRandom is deterministic and bounded in [0,1)', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 1, maxLength: 40 }), (seed) => {
         const a = Array.from({ length: 10 }, seededRandom(seed));
         const b = Array.from({ length: 10 }, seededRandom(seed));
@@ -290,27 +290,29 @@ describe('time properties', () => {
     );
   });
 
-  it('seededPick always returns a member of the list', () => {
-    fc.assert(
+  it('seededPick always returns a member of the list', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.integer(), { minLength: 1, maxLength: 30 }), fc.string(), (list, seed) => {
         expect(list).toContain(seededPick(list, seed));
       })
     );
   });
 
-  it('weekStart is a Monday midnight at or before ms', () => {
-    fc.assert(
+  it('weekStart is the first moment of a Monday, at or before ms', async () => {
+    await fc.assert(
       fc.property(ARB_MS, (ms) => {
         const ws = weekStart(ms);
         expect(ws).toBeLessThanOrEqual(ms);
         expect(new Date(ws).getDay()).toBe(1);
-        expect(new Date(ws).getHours()).toBe(0);
+        // Not always 00:00: clocks in Iran and Brazil have jumped from midnight
+        // to 01:00 on a Monday.
+        expect(dayKey(ws - 1)).toBe(prevDayKey(dayKey(ws)));
       })
     );
   });
 
-  it('hourOfDay is always a valid hour', () => {
-    fc.assert(
+  it('hourOfDay is always a valid hour', async () => {
+    await fc.assert(
       fc.property(ARB_MS, (ms) => {
         const h = hourOfDay(ms);
         expect(h).toBeGreaterThanOrEqual(0);
@@ -325,8 +327,8 @@ describe('time properties', () => {
 // ---------------------------------------------------------------------------
 
 describe('aggregation properties', () => {
-  it('aggregateRange sums exactly the days inside the inclusive range', () => {
-    fc.assert(
+  it('aggregateRange sums exactly the days inside the inclusive range', async () => {
+    await fc.assert(
       // Ranges start anywhere in 1970–2100 (every era's DST rules) but span at
       // most 800 days — twice the 400-day retention window. Unbounded spans
       // averaged ~40 years per run and made this property slow for no gain.
@@ -363,8 +365,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('mergeDomains returns unique domains, sorted desc, shares summing ≤ 1', () => {
-    fc.assert(
+  it('mergeDomains returns unique domains, sorted desc, shares summing ≤ 1', async () => {
+    await fc.assert(
       fc.property(fc.array(ARB_CONSISTENT_DAY, { maxLength: 15 }), (days) => {
         const merged = mergeDomains(days);
         for (let i = 1; i < merged.length; i++) expect(merged[i - 1]!.ms).toBeGreaterThanOrEqual(merged[i]!.ms);
@@ -382,8 +384,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('mergeDomains is invariant to input order (same domain→ms map)', () => {
-    fc.assert(
+  it('mergeDomains is invariant to input order (same domain→ms map)', async () => {
+    await fc.assert(
       fc.property(fc.array(ARB_CONSISTENT_DAY, { minLength: 1, maxLength: 12 }), (days) => {
         const asMap = (list: ReturnType<typeof mergeDomains>) =>
           new Map(list.map((d) => [d.domain, d.ms]));
@@ -394,8 +396,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('aggregateDay: visits match, domains sorted desc, shares within [0,1] and ≤ 1 in total', () => {
-    fc.assert(
+  it('aggregateDay: visits match, domains sorted desc, shares within [0,1] and ≤ 1 in total', async () => {
+    await fc.assert(
       fc.property(ARB_CONSISTENT_DAY, (day) => {
         const agg = aggregateDay(day);
         expect(agg.visits).toBe(day.visitCount);
@@ -413,8 +415,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('topDomain returns the argmax by time, or null when nothing has time', () => {
-    fc.assert(
+  it('topDomain returns the argmax by time, or null when nothing has time', async () => {
+    await fc.assert(
       fc.property(
         fc.option(ARB_CONSISTENT_DAY, { nil: null }),
         (day) => {
@@ -435,8 +437,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('trailingDayKeys: length n, ends today, strictly consecutive, unique', () => {
-    fc.assert(
+  it('trailingDayKeys: length n, ends today, strictly consecutive, unique', async () => {
+    await fc.assert(
       fc.property(ARB_DAYKEY, fc.integer({ min: 1, max: 60 }), (todayKey, n) => {
         const keys = trailingDayKeys(todayKey, n);
         expect(keys.length).toBe(n);
@@ -447,8 +449,8 @@ describe('aggregation properties', () => {
     );
   });
 
-  it('aggregateLastDays equals aggregateRange over the trailing window', () => {
-    fc.assert(
+  it('aggregateLastDays equals aggregateRange over the trailing window', async () => {
+    await fc.assert(
       fc.property(ARB_DAYS, ARB_DAYKEY, fc.integer({ min: 1, max: 30 }), (days, todayKey, n) => {
         const last = aggregateLastDays(days, todayKey, n);
         const keys = trailingDayKeys(todayKey, n);
@@ -466,8 +468,8 @@ describe('aggregation properties', () => {
 // ---------------------------------------------------------------------------
 
 describe('xp properties', () => {
-  it('xpForLevel is 0 at level 1 and strictly increasing afterwards', () => {
-    fc.assert(
+  it('xpForLevel is 0 at level 1 and strictly increasing afterwards', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 98 }), (level) => {
         expect(xpForLevel(1)).toBe(0);
         expect(xpForLevel(level + 1)).toBeGreaterThan(xpForLevel(level));
@@ -475,8 +477,8 @@ describe('xp properties', () => {
     );
   });
 
-  it('levelForXp lands inside its band (or caps at 99)', () => {
-    fc.assert(
+  it('levelForXp lands inside its band (or caps at 99)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2_000_000 }), (xp) => {
         const level = levelForXp(xp);
         const floor = xpForLevel(level);
@@ -487,8 +489,8 @@ describe('xp properties', () => {
     );
   });
 
-  it('levelForXp is monotone non-decreasing in xp', () => {
-    fc.assert(
+  it('levelForXp is monotone non-decreasing in xp', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2_000_000 }),
         fc.integer({ min: 0, max: 500_000 }),
@@ -499,8 +501,8 @@ describe('xp properties', () => {
     );
   });
 
-  it('levelProgress is coherent with the level bands', () => {
-    fc.assert(
+  it('levelProgress is coherent with the level bands', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2_000_000 }), (xp) => {
         const p = levelProgress({ xp } as Profile);
         expect(p.level).toBe(levelForXp(xp));
@@ -513,8 +515,8 @@ describe('xp properties', () => {
     );
   });
 
-  it('awardXp always clamps into [0, 10M] and rounds', () => {
-    fc.assert(
+  it('awardXp always clamps into [0, 10M] and rounds', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2_000_000 }),
         fc.integer({ min: -5_000_000, max: 20_000_000 }),
@@ -534,8 +536,8 @@ describe('xp properties', () => {
 // ---------------------------------------------------------------------------
 
 describe('roast engine properties', () => {
-  it('never throws and never returns empty, for any context shape', () => {
-    fc.assert(
+  it('never throws and never returns empty, for any context shape', async () => {
+    await fc.assert(
       fc.property(ARB_ROAST_CTX, fc.string({ maxLength: 24 }), (ctx, domain) => {
         expect(dailyRoast(ctx).text.length).toBeGreaterThan(0);
         expect(weeklyRoast(ctx).text.length).toBeGreaterThan(0);
@@ -545,8 +547,8 @@ describe('roast engine properties', () => {
     );
   });
 
-  it('is deterministic: same context, same roast', () => {
-    fc.assert(
+  it('is deterministic: same context, same roast', async () => {
+    await fc.assert(
       fc.property(ARB_ROAST_CTX, (ctx) => {
         expect(dailyRoast(ctx)).toEqual(dailyRoast(ctx));
         expect(weeklyRoast(ctx)).toEqual(weeklyRoast(ctx));
@@ -587,8 +589,8 @@ describe('storage sanitizer properties', () => {
     ),
   });
 
-  it('a sanitized day is always internally consistent', () => {
-    fc.assert(
+  it('a sanitized day is always internally consistent', async () => {
+    await fc.assert(
       fc.property(ARB_RAW_DAY, (raw) => {
         const day = sanitizeDay(raw, '2026-01-01');
         expect(day).not.toBeNull();

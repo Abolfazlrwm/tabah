@@ -298,13 +298,15 @@ describe('time properties', () => {
     );
   });
 
-  it('weekStart is a Monday midnight at or before ms', async () => {
+  it('weekStart is the first moment of a Monday, at or before ms', async () => {
     await fc.assert(
       fc.property(ARB_MS, (ms) => {
         const ws = weekStart(ms);
         expect(ws).toBeLessThanOrEqual(ms);
         expect(new Date(ws).getDay()).toBe(1);
-        expect(new Date(ws).getHours()).toBe(0);
+        // Not always 00:00: clocks in Iran and Brazil have jumped from midnight
+        // to 01:00 on a Monday.
+        expect(dayKey(ws - 1)).toBe(prevDayKey(dayKey(ws)));
       })
     );
   });

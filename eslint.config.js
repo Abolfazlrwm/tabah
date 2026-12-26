@@ -51,4 +51,11 @@ export default tseslint.config(
       globals: { ...globals.browser, ...globals.webextensions, ...globals.node },
     },
   },
+  {
+    // A fast-check assertion is a promise. Without await the test passes even
+    // when the property fails.
+    files: ['tests/properties.test.ts'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
 );

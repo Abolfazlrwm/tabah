@@ -32,6 +32,10 @@ updates:
       - dependency-name: recharts
         update-types:
           - version-update:semver-major
+      # typescript-eslint 8 supports TypeScript below 6.1, and npm refuses a
+      # newer one next to it. Raise this limit together with typescript-eslint.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
     labels:
       - dependencies
     commit-message:

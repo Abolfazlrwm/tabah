@@ -27,7 +27,7 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@fontsource-variable/vazirmatn": "^6.0.1",
     "lucide-react": "^1.96.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
